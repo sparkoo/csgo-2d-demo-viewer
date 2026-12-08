@@ -20,6 +20,7 @@ message Message {
     PlayRequestType = 12;
     ErrorType = 13;
     GrenadeEventType = 14;
+    GrenadeStateUpdate = 15; // TickState with only Nades and Tracers.
   }
   MessageType msgType = 1;
   int32 tick = 2;
@@ -76,6 +77,7 @@ message TickState {
   repeated Player Players = 1;
   repeated Grenade Nades = 2;
   Bomb Bomb = 3;
+  repeated GrenadeTracer Tracers = 4;
 }
 
 message Init {
@@ -114,6 +116,19 @@ message Grenade {
   double y = 4;
   double z = 5;
   string action = 6;
+  string team = 7;
+}
+
+message GrenadeTracer {
+  reserved 1 to 4; // Former start/end coordinates.
+  string team = 5;
+  float opacity = 6;
+  // Ordered x, y pairs as percentages of the map.
+  repeated float points = 7;
+  // Nonzero for landed trails. Only the first update for this round-local ID carries the path.
+  uint32 landedPathId = 8;
+  // Zero-based vertex indices of recorded impacts (one vertex per x, y pair).
+  repeated uint32 impacts = 9;
 }
 
 message Bomb {

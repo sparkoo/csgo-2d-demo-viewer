@@ -1,4 +1,5 @@
 import {
+  MSG_GRENADE_STATE_UPDATE,
   MSG_INIT_ROUNDS,
   MSG_PLAY,
   MSG_PLAY_CHANGE,
@@ -9,7 +10,7 @@ import {
   MSG_PLAY_SPEED,
   MSG_PLAY_TOGGLE,
   MSG_PROGRESS_MOVE,
-} from "./constants";
+} from "./constants.js";
 
 const defaultInterval = 16;
 
@@ -78,16 +79,9 @@ class Player {
             this.stop();
             this.interval = defaultInterval / msg.speed;
             this.play();
-            // console.log(this.interval)
             break;
           case MSG_PROGRESS_MOVE:
-            clearInterval(this.player);
-            this.playing = false;
-            let round = this.rounds[this.playingRoundI];
-            this.currentTickI = Math.round(
-              round.ticksList.length * msg.progress
-            );
-            this.playTick(round.ticksList[this.currentTickI]);
+            this.seek(msg.progress);
             break;
           default:
             console.log("unknown message [Player.js]", msg);
@@ -127,8 +121,6 @@ class Player {
   play() {
     this.switchPlaying(true);
     let round = this.rounds[this.playingRoundI];
-    // handleScoreUpdate(round.TeamState)
-    // this.highlightActiveRound(this.playingRoundI)
     clearInterval(this.player);
     this.player = setInterval(
       function () {
@@ -138,6 +130,7 @@ class Player {
           } else {
             this.playRound(this.playingRoundI + 2);
           }
+          return;
         }
         if (!this.playing) {
           clearInterval(this.player);
@@ -160,6 +153,34 @@ class Player {
       msgtype: MSG_PLAY_ROUND_UPDATE,
       round: round,
     });
+  }
+
+  seek(progress) {
+    const ticks = this.rounds[this.playingRoundI]?.ticksList;
+    if (!ticks?.length || !Number.isFinite(progress)) return;
+    this.stop();
+
+    this.currentTickI = Math.max(0, Math.min(ticks.length - 1, Math.round(ticks.length * progress)));
+    const tickMessages = ticks[this.currentTickI];
+    if (!tickMessages.some((msg) => msg.msgtype === 1)) {
+      const hasGrenadeUpdate = tickMessages.some((msg) => msg.msgtype === MSG_GRENADE_STATE_UPDATE);
+      let snapshot;
+      let grenadeSnapshot;
+      for (let i = this.currentTickI - 1; i >= 0 && !snapshot; i--) {
+        snapshot = ticks[i].find((msg) => msg.msgtype === 1);
+        if (!snapshot && !grenadeSnapshot && !hasGrenadeUpdate) {
+          grenadeSnapshot = ticks[i].find((msg) => msg.msgtype === MSG_GRENADE_STATE_UPDATE);
+        }
+      }
+      if (!snapshot) {
+        for (let i = this.currentTickI + 1; i < ticks.length && !snapshot; i++) {
+          snapshot = ticks[i].find((msg) => msg.msgtype === 1);
+        }
+      }
+      if (snapshot) this.messageBus.emit(snapshot);
+      if (grenadeSnapshot) this.messageBus.emit(grenadeSnapshot);
+    }
+    this.playTick(tickMessages);
   }
 
   playTick(tickMessages) {
