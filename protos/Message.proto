@@ -114,6 +114,18 @@ message Grenade {
   double y = 4;
   double z = 5;
   string action = 6;
+  // Round-local footprint ID. Only its first use includes the mask and cell size.
+  uint32 smokeMaskId = 7;
+  bytes smokeMask = 8; // 32 little-endian uint32 rows, top to bottom.
+  float smokeCellSize = 9; // Width of one cell, as a percentage of the radar size.
+  repeated SmokeCutout smokeCutouts = 11;
+}
+
+// Center and radius in the same cell coordinates as the smoke footprint.
+message SmokeCutout {
+  float x = 1;
+  float y = 2;
+  float radius = 3;
 }
 
 message Bomb {

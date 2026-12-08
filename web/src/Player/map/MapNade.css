@@ -61,15 +61,13 @@
   opacity: .8;
 }
 
-.smoke.explode {
-  transition: box-shadow 0.2s linear;
-  background: darkgray;
-  opacity: .6;
-  box-shadow: 0 0 1vh 1vh darkgray;
-  width: 5%;
-  height: 5%;
-  margin-left: -2.5%;
-  margin-top: -2.5%;
+.smokeFootprint {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  fill: #ddd;
+  opacity: .78;
+  overflow: visible;
 }
 
 .decoy.explode {
