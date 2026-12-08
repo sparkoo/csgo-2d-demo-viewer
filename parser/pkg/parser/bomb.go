@@ -3,6 +3,7 @@ package parser
 import (
 	"csgo-2d-demo-player/pkg/log"
 	"csgo-2d-demo-player/pkg/message"
+	"time"
 
 	"github.com/golang/geo/r3"
 	dem "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs"
@@ -10,12 +11,44 @@ import (
 )
 
 type bombHandler struct {
-	parser   *dem.Parser
-	position r3.Vector
-	state    message.Bomb_BombState
+	parser    *dem.Parser
+	position  r3.Vector
+	state     message.Bomb_BombState
+	countdown bombCountdown
 }
 
-const distanceDelta float64 = 5
+const (
+	distanceDelta   float64 = 5
+	defaultBombTime         = 40 * time.Second
+)
+
+var bombWarningTimes = [...]time.Duration{
+	10 * time.Second, 9 * time.Second, 8 * time.Second, 7 * time.Second, 6 * time.Second,
+	5 * time.Second, 4500 * time.Millisecond, 4 * time.Second, 3500 * time.Millisecond,
+	3 * time.Second, 2500 * time.Millisecond, 2 * time.Second, 1500 * time.Millisecond,
+	time.Second, 500 * time.Millisecond,
+}
+
+type bombCountdown struct {
+	deadline time.Duration
+	nextBeep int
+}
+
+func (c *bombCountdown) beepDue(now time.Duration) bool {
+	remaining := c.deadline - now
+	if remaining <= 0 || c.nextBeep >= len(bombWarningTimes) || remaining > bombWarningTimes[c.nextBeep] {
+		return false
+	}
+	// If a demo skipped frames, play one cue rather than a burst of missed beeps.
+	for c.nextBeep < len(bombWarningTimes) && remaining <= bombWarningTimes[c.nextBeep] {
+		c.nextBeep++
+	}
+	return true
+}
+
+func (b *bombHandler) stopCountdown() {
+	b.countdown = bombCountdown{}
+}
 
 func newBombHandler(parser *dem.Parser) *bombHandler {
 	return &bombHandler{
@@ -29,7 +62,7 @@ func newBombHandler(parser *dem.Parser) *bombHandler {
 	}
 }
 
-func (b *bombHandler) registerEvents() {
+func (b *bombHandler) registerEvents(onBombEvent func()) {
 	b.parser.RegisterEventHandler(func(e events.BombEventIf) {
 		switch e.(type) {
 		case events.BombPlantBegin:
@@ -38,25 +71,33 @@ func (b *bombHandler) registerEvents() {
 			b.state = message.Bomb_Zero
 		case events.BombPlanted:
 			b.state = message.Bomb_Planted
+			fuse, err := b.parser.GameState().Rules().BombTime()
+			if err != nil || fuse <= 0 {
+				fuse = defaultBombTime
+			}
+			b.countdown = bombCountdown{deadline: b.parser.CurrentTime() + fuse}
+			onBombEvent()
 		case events.BombDefuseStart:
 			b.state = message.Bomb_Defusing
+			onBombEvent()
 		case events.BombDefuseAborted:
 			b.state = message.Bomb_Planted
 		case events.BombDefused:
 			b.state = message.Bomb_Defused
+			b.stopCountdown()
+			onBombEvent()
 		case events.BombExplode:
 			b.state = message.Bomb_Explode
+			b.stopCountdown()
+			onBombEvent()
 		default:
 			log.Printf("unknown bomb state ? '%+v'", e)
 		}
-		//log.Printf("bomb state changed '%+v', time '%v', tick '%v'", b.state, b.parser.CurrentTime(), b.parser.CurrentFrame())
 	})
 }
 
 func (b *bombHandler) tick() {
-	// because there is no event that tells us bomb is in zero state (in game, not planted), we detect
-	// bomb movement by calculating distance between frames. this happens at the end of the round when bomb was
-	// previously in different state (planted, exploded)
+	// Bomb movement after planting can signal a round reset without a bomb event.
 	bombPos := b.parser.GameState().Bomb().Position()
 	bombPos.Z = 0
 	oldBombPos := b.position
@@ -65,7 +106,6 @@ func (b *bombHandler) tick() {
 
 	if distance > distanceDelta &&
 		(b.state == message.Bomb_Planted || b.state == message.Bomb_Explode || b.state == message.Bomb_Defused) {
-		//log.Printf("bomb movement detected '%v', state back to ZERO from '%v'", distance, b.state)
 		b.state = message.Bomb_Zero
 	}
 
