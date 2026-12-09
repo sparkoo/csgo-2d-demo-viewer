@@ -12,7 +12,8 @@ import Player from "./Player.js";
 import Map2d from "./map/Map2d.jsx";
 import InfoPanel from "./panel/InfoPanel.jsx";
 import DemoContext from "../context.js";
-import { MSG_PLAY_CHANGE } from "./constants.js";
+import { MSG_PLAY_CHANGE, MSG_PLAY_TOGGLE } from "./constants.js";
+import { listenForPlaybackShortcut } from "./playbackShortcut.js";
 
 const downloadServer = import.meta.env.VITE_DOWNLOAD_SERVER_URL || "";
 
@@ -175,6 +176,13 @@ export function PlayerApp() {
         });
     }
   }, [isWasmLoaded]);
+
+  useEffect(() => {
+    if (!hasPlayed || showFaceitDialog) return;
+    return listenForPlaybackShortcut(document, () => {
+      playerMessageBus.emit({ msgtype: MSG_PLAY_TOGGLE });
+    });
+  }, [playerMessageBus, hasPlayed, showFaceitDialog]);
 
   return (
     <ErrorBoundary>
