@@ -50,6 +50,7 @@ class Controls extends Component {
 
   render() {
     const playButton = this.state.playing ? String.fromCodePoint(0xe034) : String.fromCodePoint(0xe037)
+    const playAction = this.state.playing ? "Pause" : "Play";
 
     return (
       <div className="controls-container">
@@ -58,6 +59,7 @@ class Controls extends Component {
             onClick={_ => this.playRoundIncrement(-1)}>&#xe045;
           </button>
           <button className="control-button play-button material-icons"
+            aria-label={playAction} aria-keyshortcuts="Space" title={`${playAction} (Space)`}
             onClick={_ => this.togglePlay()}>{playButton}
           </button>
           <button
