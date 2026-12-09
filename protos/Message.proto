@@ -20,6 +20,9 @@ message Message {
     PlayRequestType = 12;
     ErrorType = 13;
     GrenadeEventType = 14;
+    BombEventType = 16;
+    BombTickType = 17;
+    RoundWonType = 18; // Round holds the winner for the end-of-round cue.
   }
   MessageType msgType = 1;
   int32 tick = 2;
@@ -34,6 +37,7 @@ message Message {
   optional Demo demo = 11;
   optional Grenade grenadeEvent = 12;
   optional string message = 13;
+  optional Bomb bombEvent = 14;
 }
 
 message Player {
@@ -98,6 +102,7 @@ message Frag {
   bool ThroughSmoke = 11;
   string AssisterName = 12;
   string AssisterTeam = 13;
+  bool IsKnifeKill = 14;
 }
 
 message Shot {

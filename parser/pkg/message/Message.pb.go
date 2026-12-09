@@ -38,6 +38,9 @@ const (
 	Message_PlayRequestType  Message_MessageType = 12
 	Message_ErrorType        Message_MessageType = 13
 	Message_GrenadeEventType Message_MessageType = 14
+	Message_BombEventType    Message_MessageType = 16
+	Message_BombTickType     Message_MessageType = 17
+	Message_RoundWonType     Message_MessageType = 18 // Round holds the winner for the end-of-round cue.
 )
 
 // Enum value maps for Message_MessageType.
@@ -57,6 +60,9 @@ var (
 		12: "PlayRequestType",
 		13: "ErrorType",
 		14: "GrenadeEventType",
+		16: "BombEventType",
+		17: "BombTickType",
+		18: "RoundWonType",
 	}
 	Message_MessageType_value = map[string]int32{
 		"Zero":             0,
@@ -73,6 +79,9 @@ var (
 		"PlayRequestType":  12,
 		"ErrorType":        13,
 		"GrenadeEventType": 14,
+		"BombEventType":    16,
+		"BombTickType":     17,
+		"RoundWonType":     18,
 	}
 )
 
@@ -283,6 +292,7 @@ type Message struct {
 	Demo          *Demo                  `protobuf:"bytes,11,opt,name=demo,proto3,oneof" json:"demo,omitempty"`
 	GrenadeEvent  *Grenade               `protobuf:"bytes,12,opt,name=grenadeEvent,proto3,oneof" json:"grenadeEvent,omitempty"`
 	Message       *string                `protobuf:"bytes,13,opt,name=message,proto3,oneof" json:"message,omitempty"`
+	BombEvent     *Bomb                  `protobuf:"bytes,14,opt,name=bombEvent,proto3,oneof" json:"bombEvent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -406,6 +416,13 @@ func (x *Message) GetMessage() string {
 		return *x.Message
 	}
 	return ""
+}
+
+func (x *Message) GetBombEvent() *Bomb {
+	if x != nil {
+		return x.BombEvent
+	}
+	return nil
 }
 
 type Player struct {
@@ -855,6 +872,7 @@ type Frag struct {
 	ThroughSmoke  bool                   `protobuf:"varint,11,opt,name=ThroughSmoke,proto3" json:"ThroughSmoke,omitempty"`
 	AssisterName  string                 `protobuf:"bytes,12,opt,name=AssisterName,proto3" json:"AssisterName,omitempty"`
 	AssisterTeam  string                 `protobuf:"bytes,13,opt,name=AssisterTeam,proto3" json:"AssisterTeam,omitempty"`
+	IsKnifeKill   bool                   `protobuf:"varint,14,opt,name=IsKnifeKill,proto3" json:"IsKnifeKill,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -978,6 +996,13 @@ func (x *Frag) GetAssisterTeam() string {
 		return x.AssisterTeam
 	}
 	return ""
+}
+
+func (x *Frag) GetIsKnifeKill() bool {
+	if x != nil {
+		return x.IsKnifeKill
+	}
+	return false
 }
 
 type Shot struct {
@@ -1468,7 +1493,7 @@ var File_Message_proto protoreflect.FileDescriptor
 
 const file_Message_proto_rawDesc = "" +
 	"\n" +
-	"\rMessage.proto\x12\x04csgo\"\xb3\a\n" +
+	"\rMessage.proto\x12\x04csgo\"\xa7\b\n" +
 	"\aMessage\x123\n" +
 	"\amsgType\x18\x01 \x01(\x0e2\x19.csgo.Message.MessageTypeR\amsgType\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\x05R\x04tick\x125\n" +
@@ -1490,7 +1515,9 @@ const file_Message_proto_rawDesc = "" +
 	".csgo.DemoH\bR\x04demo\x88\x01\x01\x126\n" +
 	"\fgrenadeEvent\x18\f \x01(\v2\r.csgo.GrenadeH\tR\fgrenadeEvent\x88\x01\x01\x12\x1d\n" +
 	"\amessage\x18\r \x01(\tH\n" +
-	"R\amessage\x88\x01\x01\"\xf8\x01\n" +
+	"R\amessage\x88\x01\x01\x12-\n" +
+	"\tbombEvent\x18\x0e \x01(\v2\n" +
+	".csgo.BombH\vR\tbombEvent\x88\x01\x01\"\xaf\x02\n" +
 	"\vMessageType\x12\b\n" +
 	"\x04Zero\x10\x00\x12\x13\n" +
 	"\x0fTickStateUpdate\x10\x01\x12\x11\n" +
@@ -1506,7 +1533,10 @@ const file_Message_proto_rawDesc = "" +
 	"\bFragType\x10\v\x12\x13\n" +
 	"\x0fPlayRequestType\x10\f\x12\r\n" +
 	"\tErrorType\x10\r\x12\x14\n" +
-	"\x10GrenadeEventType\x10\x0eB\r\n" +
+	"\x10GrenadeEventType\x10\x0e\x12\x11\n" +
+	"\rBombEventType\x10\x10\x12\x10\n" +
+	"\fBombTickType\x10\x11\x12\x10\n" +
+	"\fRoundWonType\x10\x12B\r\n" +
 	"\v_teamUpdateB\f\n" +
 	"\n" +
 	"_tickStateB\a\n" +
@@ -1520,7 +1550,9 @@ const file_Message_proto_rawDesc = "" +
 	"\x05_demoB\x0f\n" +
 	"\r_grenadeEventB\n" +
 	"\n" +
-	"\b_message\"\xc2\x05\n" +
+	"\b_messageB\f\n" +
+	"\n" +
+	"_bombEvent\"\xc2\x05\n" +
 	"\x06Player\x12\x1a\n" +
 	"\bPlayerId\x18\x01 \x01(\x05R\bPlayerId\x12\x12\n" +
 	"\x04Name\x18\x02 \x01(\tR\x04Name\x12\x12\n" +
@@ -1563,7 +1595,7 @@ const file_Message_proto_rawDesc = "" +
 	"\x04Init\x12\x18\n" +
 	"\amapName\x18\x01 \x01(\tR\amapName\x12\x14\n" +
 	"\x05TName\x18\x02 \x01(\tR\x05TName\x12\x16\n" +
-	"\x06CTName\x18\x03 \x01(\tR\x06CTName\"\xb0\x03\n" +
+	"\x06CTName\x18\x03 \x01(\tR\x06CTName\"\xd2\x03\n" +
 	"\x04Frag\x12\x1e\n" +
 	"\n" +
 	"VictimName\x18\x01 \x01(\tR\n" +
@@ -1590,7 +1622,8 @@ const file_Message_proto_rawDesc = "" +
 	" \x01(\bR\aNoScope\x12\"\n" +
 	"\fThroughSmoke\x18\v \x01(\bR\fThroughSmoke\x12\"\n" +
 	"\fAssisterName\x18\f \x01(\tR\fAssisterName\x12\"\n" +
-	"\fAssisterTeam\x18\r \x01(\tR\fAssisterTeam\"Z\n" +
+	"\fAssisterTeam\x18\r \x01(\tR\fAssisterTeam\x12 \n" +
+	"\vIsKnifeKill\x18\x0e \x01(\bR\vIsKnifeKill\"Z\n" +
 	"\x04Shot\x12\x1a\n" +
 	"\bPlayerId\x18\x01 \x01(\x05R\bPlayerId\x12\f\n" +
 	"\x01X\x18\x02 \x01(\x01R\x01X\x12\f\n" +
@@ -1696,19 +1729,20 @@ var file_Message_proto_depIdxs = []int32{
 	9,  // 8: csgo.Message.frag:type_name -> csgo.Frag
 	16, // 9: csgo.Message.demo:type_name -> csgo.Demo
 	11, // 10: csgo.Message.grenadeEvent:type_name -> csgo.Grenade
-	5,  // 11: csgo.TickState.Players:type_name -> csgo.Player
-	11, // 12: csgo.TickState.Nades:type_name -> csgo.Grenade
-	12, // 13: csgo.TickState.Bomb:type_name -> csgo.Bomb
-	1,  // 14: csgo.Bomb.state:type_name -> csgo.Bomb.BombState
-	4,  // 15: csgo.Round.Ticks:type_name -> csgo.Message
-	6,  // 16: csgo.Round.TeamState:type_name -> csgo.TeamUpdate
-	2,  // 17: csgo.Round.EndReason:type_name -> csgo.Round.RoundEndReason
-	3,  // 18: csgo.Demo.Platform:type_name -> csgo.Demo.DemoPlatformType
-	19, // [19:19] is the sub-list for method output_type
-	19, // [19:19] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	12, // 11: csgo.Message.bombEvent:type_name -> csgo.Bomb
+	5,  // 12: csgo.TickState.Players:type_name -> csgo.Player
+	11, // 13: csgo.TickState.Nades:type_name -> csgo.Grenade
+	12, // 14: csgo.TickState.Bomb:type_name -> csgo.Bomb
+	1,  // 15: csgo.Bomb.state:type_name -> csgo.Bomb.BombState
+	4,  // 16: csgo.Round.Ticks:type_name -> csgo.Message
+	6,  // 17: csgo.Round.TeamState:type_name -> csgo.TeamUpdate
+	2,  // 18: csgo.Round.EndReason:type_name -> csgo.Round.RoundEndReason
+	3,  // 19: csgo.Demo.Platform:type_name -> csgo.Demo.DemoPlatformType
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_Message_proto_init() }

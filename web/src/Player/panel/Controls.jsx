@@ -1,6 +1,7 @@
 import "./Controls.css"
 import { Component } from "react";
 import { MSG_PLAY_CHANGE, MSG_PLAY_ROUND_INCREMENT, MSG_PLAY_SPEED, MSG_PLAY_TOGGLE } from "../constants";
+import ReplayAudio, { soundMessageTypes } from "../ReplayAudio";
 
 class Controls extends Component {
   constructor(props) {
@@ -8,13 +9,24 @@ class Controls extends Component {
     this.state = {
       playing: false,
       playingSpeed: 1,
+      soundEnabled: false,
     }
     this.messageBus = props.messageBus
-    this.messageBus.listen([MSG_PLAY_CHANGE], function (msg) {
-      this.setState({
-        playing: msg.playing,
-      })
-    }.bind(this))
+    this.audio = new ReplayAudio();
+    this.unsubscribe = this.messageBus.listen([MSG_PLAY_CHANGE, ...soundMessageTypes], (msg) => {
+      this.audio.handleMessage(msg);
+      if (msg.msgtype === MSG_PLAY_CHANGE) this.setState({ playing: msg.playing });
+    });
+  }
+
+  componentWillUnmount() {
+    this.unsubscribe();
+    this.audio.dispose();
+  }
+
+  async toggleSound() {
+    const soundEnabled = await this.audio.setEnabled(!this.audio.requestedEnabled);
+    this.setState({ soundEnabled });
   }
 
   togglePlay() {
@@ -67,6 +79,17 @@ class Controls extends Component {
           </button>
           <button className="control-button material-icons"
             onClick={_ => this.playRoundIncrement(1)}>&#xe044;
+          </button>
+          <button
+            type="button"
+            className={`control-button sound-button material-icons ${this.state.soundEnabled ? "active" : ""}`}
+            disabled={!this.audio.available}
+            aria-label="8-bit sound effects"
+            aria-pressed={this.state.soundEnabled}
+            title={this.state.soundEnabled ? "Mute sound effects" : "Enable 8-bit sound effects"}
+            onClick={() => this.toggleSound()}
+          >
+            {this.state.soundEnabled ? "volume_up" : "volume_off"}
           </button>
         </div>
       </div>

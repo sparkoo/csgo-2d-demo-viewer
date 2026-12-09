@@ -65,9 +65,14 @@ button {
   border-color: #d7b857 !important;
 }
 
-.control-button.speed-button.active {
+.control-button.active {
   background: linear-gradient(180deg, #2a2d32 0%, #1a1d21 100%);
   border-color: var(--TColor) !important;
   box-shadow: 0 0 15px rgba(199, 162, 71, 0.5);
+}
+
+.control-button.sound-button:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
