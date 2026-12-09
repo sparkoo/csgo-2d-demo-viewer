@@ -20,6 +20,24 @@
   transition: transform 0.2s ease;
 }
 
+.map-grenade-timer {
+  position: absolute;
+  width: max(9.75px, 1.35%);
+  transform: translate(-50%, -50%);
+  fill: none;
+  stroke-width: 3.5;
+  pointer-events: none;
+}
+
+.map-grenade-timer-track {
+  stroke: rgba(12, 15, 18, .5);
+}
+
+.map-grenade-timer-progress {
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+
 .map-button {
   position: absolute;
   bottom: 32px;

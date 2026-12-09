@@ -15,6 +15,7 @@ class MapNade extends Component {
     const style = {
       left: `${this.props.nade.x}%`,
       top: `${this.props.nade.y}%`,
+      "--smoke-opacity": 1 - (this.props.nade.fadeprogress ?? 0),
     }
     return (
         <div className={className} style={style}>
