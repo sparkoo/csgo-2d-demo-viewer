@@ -1,9 +1,10 @@
 import { Component } from "react";
-import { MSG_PLAY_CHANGE } from "../constants";
+import { MSG_PLAY_CHANGE, MSG_PLAY_ROUND_UPDATE } from "../constants";
 import KillFeed from "./KillFeed";
 import "./Map.css";
 import MapBomb from "./MapBomb";
 import MapNade from "./MapNade";
+import MapGrenadeTimer from "./MapGrenadeTimer";
 import MapPlayer from "./MapPlayer";
 import MapShot from "./MapShot";
 
@@ -54,6 +55,7 @@ class Map2d extends Component {
       shots: [],
       nades: [],
       nadeExplosions: [],
+      grenadeTimers: [],
       bomb: { x: -100, y: -100 },
       zoom: 1,
       panX: 0,
@@ -76,6 +78,7 @@ class Map2d extends Component {
       }.bind(this),
     );
     props.messageBus.listen([14], this.handleNadeExplosion.bind(this));
+    props.messageBus.listen([MSG_PLAY_ROUND_UPDATE], () => this.setState({ grenadeTimers: [] }));
 
     document.addEventListener("keydown", this.handleKeyDown.bind(this));
   }
@@ -85,6 +88,7 @@ class Map2d extends Component {
       this.setState({
         players: message.tickstate.playersList,
         nades: message.tickstate.nadesList,
+        grenadeTimers: message.tickstate.effecttimersList ?? [],
         bomb: message.tickstate.bomb,
       });
     }
@@ -264,6 +268,7 @@ class Map2d extends Component {
           {nadeComponents}
           {shots}
           {nadeExplosions}
+          {this.state.grenadeTimers.map((timer) => <MapGrenadeTimer key={timer.id} timer={timer} />)}
           <MapBomb bomb={this.state.bomb} />
         </div>
         <KillFeed messageBus={this.props.messageBus} />

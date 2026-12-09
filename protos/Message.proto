@@ -76,6 +76,7 @@ message TickState {
   repeated Player Players = 1;
   repeated Grenade Nades = 2;
   Bomb Bomb = 3;
+  repeated GrenadeEffectTimer EffectTimers = 5;
 }
 
 message Init {
@@ -114,6 +115,16 @@ message Grenade {
   double y = 4;
   double z = 5;
   string action = 6;
+  float fadeProgress = 10; // Smoke fade after expiry, 0–1.
+}
+
+message GrenadeEffectTimer {
+  int32 id = 1;
+  string team = 2;
+  float x = 3;
+  float y = 4;
+  float remaining = 5; // Fraction of the effect lifetime remaining, 0–1.
+  float fadeProgress = 6; // Smoke fade after expiry, 0–1.
 }
 
 message Bomb {
