@@ -18,6 +18,34 @@
   margin: 0 auto;
   z-index: 0;
   transition: transform 0.2s ease;
+  user-select: none;
+}
+
+.map-annotations {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  fill: none;
+  stroke: #ff4040;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px #000);
+}
+
+.map-annotation-hint {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #eee;
+  font-size: 12px;
+  pointer-events: none;
 }
 
 .map-button {
