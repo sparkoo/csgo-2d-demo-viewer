@@ -24,20 +24,21 @@ const (
 type Message_MessageType int32
 
 const (
-	Message_Zero             Message_MessageType = 0
-	Message_TickStateUpdate  Message_MessageType = 1
-	Message_AddPlayerType    Message_MessageType = 2
-	Message_InitType         Message_MessageType = 4
-	Message_DemoEndType      Message_MessageType = 5
-	Message_RoundType        Message_MessageType = 6
-	Message_ProgressType     Message_MessageType = 7
-	Message_TimeUpdateType   Message_MessageType = 8
-	Message_ShotType         Message_MessageType = 9
-	Message_EmptyType        Message_MessageType = 10
-	Message_FragType         Message_MessageType = 11
-	Message_PlayRequestType  Message_MessageType = 12
-	Message_ErrorType        Message_MessageType = 13
-	Message_GrenadeEventType Message_MessageType = 14
+	Message_Zero               Message_MessageType = 0
+	Message_TickStateUpdate    Message_MessageType = 1
+	Message_AddPlayerType      Message_MessageType = 2
+	Message_InitType           Message_MessageType = 4
+	Message_DemoEndType        Message_MessageType = 5
+	Message_RoundType          Message_MessageType = 6
+	Message_ProgressType       Message_MessageType = 7
+	Message_TimeUpdateType     Message_MessageType = 8
+	Message_ShotType           Message_MessageType = 9
+	Message_EmptyType          Message_MessageType = 10
+	Message_FragType           Message_MessageType = 11
+	Message_PlayRequestType    Message_MessageType = 12
+	Message_ErrorType          Message_MessageType = 13
+	Message_GrenadeEventType   Message_MessageType = 14
+	Message_GrenadeStateUpdate Message_MessageType = 15 // TickState with only Nades and Tracers.
 )
 
 // Enum value maps for Message_MessageType.
@@ -57,22 +58,24 @@ var (
 		12: "PlayRequestType",
 		13: "ErrorType",
 		14: "GrenadeEventType",
+		15: "GrenadeStateUpdate",
 	}
 	Message_MessageType_value = map[string]int32{
-		"Zero":             0,
-		"TickStateUpdate":  1,
-		"AddPlayerType":    2,
-		"InitType":         4,
-		"DemoEndType":      5,
-		"RoundType":        6,
-		"ProgressType":     7,
-		"TimeUpdateType":   8,
-		"ShotType":         9,
-		"EmptyType":        10,
-		"FragType":         11,
-		"PlayRequestType":  12,
-		"ErrorType":        13,
-		"GrenadeEventType": 14,
+		"Zero":               0,
+		"TickStateUpdate":    1,
+		"AddPlayerType":      2,
+		"InitType":           4,
+		"DemoEndType":        5,
+		"RoundType":          6,
+		"ProgressType":       7,
+		"TimeUpdateType":     8,
+		"ShotType":           9,
+		"EmptyType":          10,
+		"FragType":           11,
+		"PlayRequestType":    12,
+		"ErrorType":          13,
+		"GrenadeEventType":   14,
+		"GrenadeStateUpdate": 15,
 	}
 )
 
@@ -158,7 +161,7 @@ func (x Bomb_BombState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Bomb_BombState.Descriptor instead.
 func (Bomb_BombState) EnumDescriptor() ([]byte, []int) {
-	return file_Message_proto_rawDescGZIP(), []int{8, 0}
+	return file_Message_proto_rawDescGZIP(), []int{9, 0}
 }
 
 type Round_RoundEndReason int32
@@ -216,7 +219,7 @@ func (x Round_RoundEndReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Round_RoundEndReason.Descriptor instead.
 func (Round_RoundEndReason) EnumDescriptor() ([]byte, []int) {
-	return file_Message_proto_rawDescGZIP(), []int{9, 0}
+	return file_Message_proto_rawDescGZIP(), []int{10, 0}
 }
 
 type Demo_DemoPlatformType int32
@@ -265,7 +268,7 @@ func (x Demo_DemoPlatformType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Demo_DemoPlatformType.Descriptor instead.
 func (Demo_DemoPlatformType) EnumDescriptor() ([]byte, []int) {
-	return file_Message_proto_rawDescGZIP(), []int{12, 0}
+	return file_Message_proto_rawDescGZIP(), []int{13, 0}
 }
 
 type Message struct {
@@ -725,6 +728,7 @@ type TickState struct {
 	Players       []*Player              `protobuf:"bytes,1,rep,name=Players,proto3" json:"Players,omitempty"`
 	Nades         []*Grenade             `protobuf:"bytes,2,rep,name=Nades,proto3" json:"Nades,omitempty"`
 	Bomb          *Bomb                  `protobuf:"bytes,3,opt,name=Bomb,proto3" json:"Bomb,omitempty"`
+	Tracers       []*GrenadeTracer       `protobuf:"bytes,4,rep,name=Tracers,proto3" json:"Tracers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -776,6 +780,13 @@ func (x *TickState) GetNades() []*Grenade {
 func (x *TickState) GetBomb() *Bomb {
 	if x != nil {
 		return x.Bomb
+	}
+	return nil
+}
+
+func (x *TickState) GetTracers() []*GrenadeTracer {
+	if x != nil {
+		return x.Tracers
 	}
 	return nil
 }
@@ -1056,6 +1067,7 @@ type Grenade struct {
 	Y             float64                `protobuf:"fixed64,4,opt,name=y,proto3" json:"y,omitempty"`
 	Z             float64                `protobuf:"fixed64,5,opt,name=z,proto3" json:"z,omitempty"`
 	Action        string                 `protobuf:"bytes,6,opt,name=action,proto3" json:"action,omitempty"`
+	Team          string                 `protobuf:"bytes,7,opt,name=team,proto3" json:"team,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1132,6 +1144,92 @@ func (x *Grenade) GetAction() string {
 	return ""
 }
 
+func (x *Grenade) GetTeam() string {
+	if x != nil {
+		return x.Team
+	}
+	return ""
+}
+
+type GrenadeTracer struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Team    string                 `protobuf:"bytes,5,opt,name=team,proto3" json:"team,omitempty"`
+	Opacity float32                `protobuf:"fixed32,6,opt,name=opacity,proto3" json:"opacity,omitempty"`
+	// Ordered x, y pairs as percentages of the map.
+	Points []float32 `protobuf:"fixed32,7,rep,packed,name=points,proto3" json:"points,omitempty"`
+	// Nonzero for landed trails. Only the first update for this round-local ID carries the path.
+	LandedPathId uint32 `protobuf:"varint,8,opt,name=landedPathId,proto3" json:"landedPathId,omitempty"`
+	// Zero-based vertex indices of recorded impacts (one vertex per x, y pair).
+	Impacts       []uint32 `protobuf:"varint,9,rep,packed,name=impacts,proto3" json:"impacts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GrenadeTracer) Reset() {
+	*x = GrenadeTracer{}
+	mi := &file_Message_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GrenadeTracer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GrenadeTracer) ProtoMessage() {}
+
+func (x *GrenadeTracer) ProtoReflect() protoreflect.Message {
+	mi := &file_Message_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GrenadeTracer.ProtoReflect.Descriptor instead.
+func (*GrenadeTracer) Descriptor() ([]byte, []int) {
+	return file_Message_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GrenadeTracer) GetTeam() string {
+	if x != nil {
+		return x.Team
+	}
+	return ""
+}
+
+func (x *GrenadeTracer) GetOpacity() float32 {
+	if x != nil {
+		return x.Opacity
+	}
+	return 0
+}
+
+func (x *GrenadeTracer) GetPoints() []float32 {
+	if x != nil {
+		return x.Points
+	}
+	return nil
+}
+
+func (x *GrenadeTracer) GetLandedPathId() uint32 {
+	if x != nil {
+		return x.LandedPathId
+	}
+	return 0
+}
+
+func (x *GrenadeTracer) GetImpacts() []uint32 {
+	if x != nil {
+		return x.Impacts
+	}
+	return nil
+}
+
 type Bomb struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	X             float64                `protobuf:"fixed64,1,opt,name=x,proto3" json:"x,omitempty"`
@@ -1144,7 +1242,7 @@ type Bomb struct {
 
 func (x *Bomb) Reset() {
 	*x = Bomb{}
-	mi := &file_Message_proto_msgTypes[8]
+	mi := &file_Message_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1156,7 +1254,7 @@ func (x *Bomb) String() string {
 func (*Bomb) ProtoMessage() {}
 
 func (x *Bomb) ProtoReflect() protoreflect.Message {
-	mi := &file_Message_proto_msgTypes[8]
+	mi := &file_Message_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1169,7 +1267,7 @@ func (x *Bomb) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Bomb.ProtoReflect.Descriptor instead.
 func (*Bomb) Descriptor() ([]byte, []int) {
-	return file_Message_proto_rawDescGZIP(), []int{8}
+	return file_Message_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Bomb) GetX() float64 {
@@ -1217,7 +1315,7 @@ type Round struct {
 
 func (x *Round) Reset() {
 	*x = Round{}
-	mi := &file_Message_proto_msgTypes[9]
+	mi := &file_Message_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1229,7 +1327,7 @@ func (x *Round) String() string {
 func (*Round) ProtoMessage() {}
 
 func (x *Round) ProtoReflect() protoreflect.Message {
-	mi := &file_Message_proto_msgTypes[9]
+	mi := &file_Message_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1242,7 +1340,7 @@ func (x *Round) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Round.ProtoReflect.Descriptor instead.
 func (*Round) Descriptor() ([]byte, []int) {
-	return file_Message_proto_rawDescGZIP(), []int{9}
+	return file_Message_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Round) GetRoundNo() int32 {
@@ -1318,7 +1416,7 @@ type Progress struct {
 
 func (x *Progress) Reset() {
 	*x = Progress{}
-	mi := &file_Message_proto_msgTypes[10]
+	mi := &file_Message_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1330,7 +1428,7 @@ func (x *Progress) String() string {
 func (*Progress) ProtoMessage() {}
 
 func (x *Progress) ProtoReflect() protoreflect.Message {
-	mi := &file_Message_proto_msgTypes[10]
+	mi := &file_Message_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1343,7 +1441,7 @@ func (x *Progress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Progress.ProtoReflect.Descriptor instead.
 func (*Progress) Descriptor() ([]byte, []int) {
-	return file_Message_proto_rawDescGZIP(), []int{10}
+	return file_Message_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Progress) GetProgress() int32 {
@@ -1370,7 +1468,7 @@ type RoundTime struct {
 
 func (x *RoundTime) Reset() {
 	*x = RoundTime{}
-	mi := &file_Message_proto_msgTypes[11]
+	mi := &file_Message_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1382,7 +1480,7 @@ func (x *RoundTime) String() string {
 func (*RoundTime) ProtoMessage() {}
 
 func (x *RoundTime) ProtoReflect() protoreflect.Message {
-	mi := &file_Message_proto_msgTypes[11]
+	mi := &file_Message_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1395,7 +1493,7 @@ func (x *RoundTime) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoundTime.ProtoReflect.Descriptor instead.
 func (*RoundTime) Descriptor() ([]byte, []int) {
-	return file_Message_proto_rawDescGZIP(), []int{11}
+	return file_Message_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RoundTime) GetRoundTime() string {
@@ -1422,7 +1520,7 @@ type Demo struct {
 
 func (x *Demo) Reset() {
 	*x = Demo{}
-	mi := &file_Message_proto_msgTypes[12]
+	mi := &file_Message_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1434,7 +1532,7 @@ func (x *Demo) String() string {
 func (*Demo) ProtoMessage() {}
 
 func (x *Demo) ProtoReflect() protoreflect.Message {
-	mi := &file_Message_proto_msgTypes[12]
+	mi := &file_Message_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1447,7 +1545,7 @@ func (x *Demo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Demo.ProtoReflect.Descriptor instead.
 func (*Demo) Descriptor() ([]byte, []int) {
-	return file_Message_proto_rawDescGZIP(), []int{12}
+	return file_Message_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Demo) GetMatchId() string {
@@ -1468,7 +1566,7 @@ var File_Message_proto protoreflect.FileDescriptor
 
 const file_Message_proto_rawDesc = "" +
 	"\n" +
-	"\rMessage.proto\x12\x04csgo\"\xb3\a\n" +
+	"\rMessage.proto\x12\x04csgo\"\xcb\a\n" +
 	"\aMessage\x123\n" +
 	"\amsgType\x18\x01 \x01(\x0e2\x19.csgo.Message.MessageTypeR\amsgType\x12\x12\n" +
 	"\x04tick\x18\x02 \x01(\x05R\x04tick\x125\n" +
@@ -1490,7 +1588,7 @@ const file_Message_proto_rawDesc = "" +
 	".csgo.DemoH\bR\x04demo\x88\x01\x01\x126\n" +
 	"\fgrenadeEvent\x18\f \x01(\v2\r.csgo.GrenadeH\tR\fgrenadeEvent\x88\x01\x01\x12\x1d\n" +
 	"\amessage\x18\r \x01(\tH\n" +
-	"R\amessage\x88\x01\x01\"\xf8\x01\n" +
+	"R\amessage\x88\x01\x01\"\x90\x02\n" +
 	"\vMessageType\x12\b\n" +
 	"\x04Zero\x10\x00\x12\x13\n" +
 	"\x0fTickStateUpdate\x10\x01\x12\x11\n" +
@@ -1506,7 +1604,8 @@ const file_Message_proto_rawDesc = "" +
 	"\bFragType\x10\v\x12\x13\n" +
 	"\x0fPlayRequestType\x10\f\x12\r\n" +
 	"\tErrorType\x10\r\x12\x14\n" +
-	"\x10GrenadeEventType\x10\x0eB\r\n" +
+	"\x10GrenadeEventType\x10\x0e\x12\x16\n" +
+	"\x12GrenadeStateUpdate\x10\x0fB\r\n" +
 	"\v_teamUpdateB\f\n" +
 	"\n" +
 	"_tickStateB\a\n" +
@@ -1554,12 +1653,13 @@ const file_Message_proto_rawDesc = "" +
 	"\x05TName\x18\x01 \x01(\tR\x05TName\x12\x16\n" +
 	"\x06TScore\x18\x02 \x01(\x05R\x06TScore\x12\x16\n" +
 	"\x06CTName\x18\x03 \x01(\tR\x06CTName\x12\x18\n" +
-	"\aCTScore\x18\x04 \x01(\x05R\aCTScore\"x\n" +
+	"\aCTScore\x18\x04 \x01(\x05R\aCTScore\"\xa7\x01\n" +
 	"\tTickState\x12&\n" +
 	"\aPlayers\x18\x01 \x03(\v2\f.csgo.PlayerR\aPlayers\x12#\n" +
 	"\x05Nades\x18\x02 \x03(\v2\r.csgo.GrenadeR\x05Nades\x12\x1e\n" +
 	"\x04Bomb\x18\x03 \x01(\v2\n" +
-	".csgo.BombR\x04Bomb\"N\n" +
+	".csgo.BombR\x04Bomb\x12-\n" +
+	"\aTracers\x18\x04 \x03(\v2\x13.csgo.GrenadeTracerR\aTracers\"N\n" +
 	"\x04Init\x12\x18\n" +
 	"\amapName\x18\x01 \x01(\tR\amapName\x12\x14\n" +
 	"\x05TName\x18\x02 \x01(\tR\x05TName\x12\x16\n" +
@@ -1595,14 +1695,21 @@ const file_Message_proto_rawDesc = "" +
 	"\bPlayerId\x18\x01 \x01(\x05R\bPlayerId\x12\f\n" +
 	"\x01X\x18\x02 \x01(\x01R\x01X\x12\f\n" +
 	"\x01Y\x18\x03 \x01(\x01R\x01Y\x12\x1a\n" +
-	"\bRotation\x18\x04 \x01(\x02R\bRotation\"o\n" +
+	"\bRotation\x18\x04 \x01(\x02R\bRotation\"\x83\x01\n" +
 	"\aGrenade\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\f\n" +
 	"\x01x\x18\x03 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x04 \x01(\x01R\x01y\x12\f\n" +
 	"\x01z\x18\x05 \x01(\x01R\x01z\x12\x16\n" +
-	"\x06action\x18\x06 \x01(\tR\x06action\"\xb6\x01\n" +
+	"\x06action\x18\x06 \x01(\tR\x06action\x12\x12\n" +
+	"\x04team\x18\a \x01(\tR\x04team\"\x99\x01\n" +
+	"\rGrenadeTracer\x12\x12\n" +
+	"\x04team\x18\x05 \x01(\tR\x04team\x12\x18\n" +
+	"\aopacity\x18\x06 \x01(\x02R\aopacity\x12\x16\n" +
+	"\x06points\x18\a \x03(\x02R\x06points\x12\"\n" +
+	"\flandedPathId\x18\b \x01(\rR\flandedPathId\x12\x18\n" +
+	"\aimpacts\x18\t \x03(\rR\aimpactsJ\x04\b\x01\x10\x05\"\xb6\x01\n" +
 	"\x04Bomb\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\x12\f\n" +
@@ -1664,7 +1771,7 @@ func file_Message_proto_rawDescGZIP() []byte {
 }
 
 var file_Message_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_Message_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_Message_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_Message_proto_goTypes = []any{
 	(Message_MessageType)(0),   // 0: csgo.Message.MessageType
 	(Bomb_BombState)(0),        // 1: csgo.Bomb.BombState
@@ -1678,37 +1785,39 @@ var file_Message_proto_goTypes = []any{
 	(*Frag)(nil),               // 9: csgo.Frag
 	(*Shot)(nil),               // 10: csgo.Shot
 	(*Grenade)(nil),            // 11: csgo.Grenade
-	(*Bomb)(nil),               // 12: csgo.Bomb
-	(*Round)(nil),              // 13: csgo.Round
-	(*Progress)(nil),           // 14: csgo.Progress
-	(*RoundTime)(nil),          // 15: csgo.RoundTime
-	(*Demo)(nil),               // 16: csgo.Demo
+	(*GrenadeTracer)(nil),      // 12: csgo.GrenadeTracer
+	(*Bomb)(nil),               // 13: csgo.Bomb
+	(*Round)(nil),              // 14: csgo.Round
+	(*Progress)(nil),           // 15: csgo.Progress
+	(*RoundTime)(nil),          // 16: csgo.RoundTime
+	(*Demo)(nil),               // 17: csgo.Demo
 }
 var file_Message_proto_depIdxs = []int32{
 	0,  // 0: csgo.Message.msgType:type_name -> csgo.Message.MessageType
 	6,  // 1: csgo.Message.teamUpdate:type_name -> csgo.TeamUpdate
 	7,  // 2: csgo.Message.tickState:type_name -> csgo.TickState
 	8,  // 3: csgo.Message.init:type_name -> csgo.Init
-	13, // 4: csgo.Message.round:type_name -> csgo.Round
-	14, // 5: csgo.Message.progress:type_name -> csgo.Progress
-	15, // 6: csgo.Message.roundTime:type_name -> csgo.RoundTime
+	14, // 4: csgo.Message.round:type_name -> csgo.Round
+	15, // 5: csgo.Message.progress:type_name -> csgo.Progress
+	16, // 6: csgo.Message.roundTime:type_name -> csgo.RoundTime
 	10, // 7: csgo.Message.shot:type_name -> csgo.Shot
 	9,  // 8: csgo.Message.frag:type_name -> csgo.Frag
-	16, // 9: csgo.Message.demo:type_name -> csgo.Demo
+	17, // 9: csgo.Message.demo:type_name -> csgo.Demo
 	11, // 10: csgo.Message.grenadeEvent:type_name -> csgo.Grenade
 	5,  // 11: csgo.TickState.Players:type_name -> csgo.Player
 	11, // 12: csgo.TickState.Nades:type_name -> csgo.Grenade
-	12, // 13: csgo.TickState.Bomb:type_name -> csgo.Bomb
-	1,  // 14: csgo.Bomb.state:type_name -> csgo.Bomb.BombState
-	4,  // 15: csgo.Round.Ticks:type_name -> csgo.Message
-	6,  // 16: csgo.Round.TeamState:type_name -> csgo.TeamUpdate
-	2,  // 17: csgo.Round.EndReason:type_name -> csgo.Round.RoundEndReason
-	3,  // 18: csgo.Demo.Platform:type_name -> csgo.Demo.DemoPlatformType
-	19, // [19:19] is the sub-list for method output_type
-	19, // [19:19] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	13, // 13: csgo.TickState.Bomb:type_name -> csgo.Bomb
+	12, // 14: csgo.TickState.Tracers:type_name -> csgo.GrenadeTracer
+	1,  // 15: csgo.Bomb.state:type_name -> csgo.Bomb.BombState
+	4,  // 16: csgo.Round.Ticks:type_name -> csgo.Message
+	6,  // 17: csgo.Round.TeamState:type_name -> csgo.TeamUpdate
+	2,  // 18: csgo.Round.EndReason:type_name -> csgo.Round.RoundEndReason
+	3,  // 19: csgo.Demo.Platform:type_name -> csgo.Demo.DemoPlatformType
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_Message_proto_init() }
@@ -1723,7 +1832,7 @@ func file_Message_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_Message_proto_rawDesc), len(file_Message_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

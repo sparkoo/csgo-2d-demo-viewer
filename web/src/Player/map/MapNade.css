@@ -1,16 +1,47 @@
+.nade-team-T {
+  --nade-color: var(--TColor);
+}
+
+.nade-team-CT {
+  --nade-color: var(--CTColor);
+}
+
+.grenade-tracers {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 1px var(--BlackColor));
+}
+
+.grenade-tracers polyline {
+  fill: none;
+  stroke: var(--nade-color, #ddd);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+}
+
+/* A round cap on a zero-length path stays a fixed-size dot, like the trail stroke. */
+.grenade-impact-dot {
+  stroke: var(--nade-color, #ddd);
+  stroke-width: 5px;
+  stroke-linecap: round;
+}
+
+.grenade-tracers circle {
+  fill: var(--nade-color, #ddd);
+}
 
 .mapNade {
-  /* scale size */
   width: 1%;
   height: 1%;
-  /* and center it */
   margin-left: -.5%;
   margin-top: -.5%;
-  /*make it round*/
   border-radius: 50%;
 
-  transition: left 60ms linear, top 60ms linear, opacity 60ms linear, background 60ms linear;
-  will-change: left, top;
+  /* Update position with the tracer endpoint instead of easing behind it. */
+  transition: opacity 60ms linear, background 60ms linear;
 
   position: absolute;
   box-shadow: 0 0 1vh 0 var(--BlackColor);
@@ -20,24 +51,30 @@
   background-position: center;
 }
 
-.mapNade .he {
-  background-color: green;
+.mapNade:not(.explode) {
+  width: 1.2%;
+  height: 1.2%;
+  margin-left: -.6%;
+  margin-top: -.6%;
 }
 
-.mapNade .smoke {
-  background-color: grey;
+.mapNade.tinted {
+  background-image: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 1px var(--BlackColor));
+  opacity: 1;
 }
 
-.mapNade .molotov, .mapNade .incendiary {
-  background-color: orangered;
+.mapNade.tinted::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--nade-color);
+  mask: var(--nade-icon) center / contain no-repeat;
 }
 
-.mapNade .decoy {
-  background-color: yellow;
-}
-
-.mapNade .flash {
-  background-color: lightblue;
+.mapNade:not(.explode):not(.tinted) {
+  background-color: var(--nade-color, transparent);
 }
 
 .fire.explode {
