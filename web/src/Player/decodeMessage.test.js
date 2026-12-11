@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { decodeMessage } from "./decodeMessage.js";
+import MessageBus from "./MessageBus.js";
+import Player from "./Player.js";
+import { MSG_PROGRESS_MOVE } from "./constants.js";
 
 const { Message, Round, Init } = globalThis.proto;
 
@@ -44,6 +47,72 @@ test("preserves initialization and completion messages", () => {
   const end = new Message();
   end.setMsgtype(5);
   assert.deepEqual(decodeMessage(end.serializeBinary()), end.toObject());
+});
+
+function smokeReplayRound() {
+  const { Grenade, SmokeCutout, TickState } = globalThis.proto;
+  const mask = new Uint8Array(128);
+  mask[64] = 3;
+  const round = new Round();
+  for (const frame of [4, 8, 12]) {
+    const smoke = new Grenade();
+    smoke.setKind("smoke");
+    smoke.setAction("explode");
+    smoke.setSmokemaskid(1);
+    if (frame === 4) {
+      smoke.setSmokemask(mask);
+      smoke.setSmokecellsize(0.25);
+    }
+    if (frame === 8) {
+      const cutout = new SmokeCutout();
+      cutout.setX(4.5);
+      cutout.setY(16.5);
+      cutout.setRadius(12);
+      smoke.addSmokecutouts(cutout);
+    }
+    const state = new TickState();
+    state.addNades(smoke);
+    const tick = new Message();
+    tick.setMsgtype(Message.MessageType.TICKSTATEUPDATE);
+    tick.setTick(frame);
+    tick.setTickstate(state);
+    round.addTicks(tick);
+    const empty = new Message();
+    empty.setMsgtype(Message.MessageType.EMPTYTYPE);
+    empty.setTick(frame + 1);
+    round.addTicks(empty);
+  }
+  const message = new Message();
+  message.setMsgtype(6);
+  message.setRound(round);
+  return structuredClone(decodeMessage(message.serializeBinary())).round;
+}
+
+test("smoke snapshots share the worker's footprint but keep their own HE cutouts", () => {
+  const [before, clearing, refilled] = smokeReplayRound().ticksList
+    .flatMap(([tick]) => tick.tickstate?.nadesList ?? []);
+  assert.equal(before.smokeFootprint, clearing.smokeFootprint);
+  assert.equal(before.smokeFootprint, refilled.smokeFootprint);
+  assert.match(before.smokeFootprint.path, /Q/);
+  assert.equal(before.smokeFootprint.size, 8);
+  assert.deepEqual(before.smokecutoutsList, []);
+  assert.deepEqual(clearing.smokecutoutsList, [{ x: 4.5, y: 16.5, radius: 12 }]);
+  assert.deepEqual(refilled.smokecutoutsList, []);
+});
+
+test("seeking to non-snapshot ticks restores clearing or refilled smoke", () => {
+  const bus = new MessageBus();
+  const player = new Player(bus, new MessageBus());
+  const round = smokeReplayRound();
+  player.rounds = [round];
+  const displayed = [];
+  bus.listen([Message.MessageType.TICKSTATEUPDATE], (msg) => {
+    displayed.push([msg.tick, msg.tickstate.nadesList[0].smokecutoutsList.length]);
+  });
+  for (const index of [3, 5, 1]) {
+    bus.emit({ msgtype: MSG_PROGRESS_MOVE, progress: index / round.ticksList.length });
+  }
+  assert.deepEqual(displayed, [[8, 1], [12, 0], [4, 0]]);
 });
 
 for (const withAssist of [false, true]) {
