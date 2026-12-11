@@ -16,14 +16,6 @@ import (
 	"go.uber.org/zap"
 )
 
-var zeroVector = r3.Vector{
-	X: 0,
-	Y: 0,
-	Z: 0,
-}
-
-const velocityDelta = 0.000001 //nolint:golint,unused // unused now
-
 type RoundTimer struct {
 	lastRoundStart time.Duration
 }
@@ -300,13 +292,6 @@ func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parse
 				action = "explode"
 			}
 		}
-		// if g.WeaponInstance.Type == common.EqDecoy {
-		// TODO: fix decoy firing when not moving
-		// vel := g.Velocity()
-		// if vel.Distance(zeroVector) <= velocityDelta {
-		// 	action = "explode"
-		// }
-		// }
 		x, y := translatePosition(g.Position(), mapCS)
 		nades = append(nades, &message.Grenade{
 			Id:     int32(g.Entity.ID()),
@@ -318,21 +303,6 @@ func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parse
 		})
 	}
 
-	for _, inferno := range tick.Infernos() {
-		for _, fire := range inferno.Fires().Active().ConvexHull3D().Vertices {
-			x, y := translatePosition(fire, mapCS)
-			dist := int(fire.Distance(zeroVector) * 100_000)
-			nades = append(nades, &message.Grenade{
-				Id:     int32(inferno.Entity.ID() + dist),
-				Kind:   "fire",
-				X:      x,
-				Y:      y,
-				Z:      fire.Z,
-				Action: "explode",
-			})
-		}
-	}
-
 	sort.Slice(nades, func(i, j int) bool {
 		return nades[i].Id < nades[j].Id
 	})
@@ -341,9 +311,10 @@ func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parse
 		MsgType: message.Message_TickStateUpdate,
 		Tick:    int32(parser.CurrentFrame()),
 		TickState: &message.TickState{
-			Players: msgPlayers,
-			Nades:   nades,
-			Bomb:    bombH.message(mapCS),
+			Players:        msgPlayers,
+			Nades:          nades,
+			Bomb:           bombH.message(mapCS),
+			FireFootprints: fireFootprints(tick.Infernos(), mapCS),
 		},
 	}
 }
