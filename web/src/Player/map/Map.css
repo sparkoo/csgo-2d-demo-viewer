@@ -20,6 +20,24 @@
   transition: transform 0.2s ease;
 }
 
+.map-fire-footprints {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  color: #e65843;
+  fill: currentColor;
+  opacity: .58;
+}
+
+.fire-bridges {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+
 .map-button {
   position: absolute;
   bottom: 32px;

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { decodeMessage } from "./decodeMessage.js";
+import MessageBus from "./MessageBus.js";
+import Player from "./Player.js";
+import { MSG_PROGRESS_MOVE } from "./constants.js";
 
 const { Message, Round, Init } = globalThis.proto;
 
@@ -44,6 +47,59 @@ test("preserves initialization and completion messages", () => {
   const end = new Message();
   end.setMsgtype(5);
   assert.deepEqual(decodeMessage(end.serializeBinary()), end.toObject());
+});
+
+function fireReplayRound(fireStates, radius = 0.75) {
+  const { FireFootprint, TickState } = globalThis.proto;
+  const round = new Round();
+  fireStates.forEach((centers, i) => {
+    const tick = new Message();
+    tick.setMsgtype(Message.MessageType.TICKSTATEUPDATE);
+    tick.setTick(i * 4);
+    const state = new TickState();
+    if (centers.length) {
+      const fire = new FireFootprint();
+      fire.setId(11);
+      fire.setCentersList(centers);
+      fire.setRadius(radius);
+      state.addFirefootprints(fire);
+    }
+    tick.setTickstate(state);
+    round.addTicks(tick);
+    const empty = new Message();
+    empty.setMsgtype(Message.MessageType.EMPTYTYPE);
+    empty.setTick(i * 4 + 1);
+    round.addTicks(empty);
+  });
+  const message = new Message();
+  message.setMsgtype(Message.MessageType.ROUNDTYPE);
+  message.setRound(round);
+  return structuredClone(decodeMessage(message.serializeBinary())).round;
+}
+
+test("seek restores the recorded fire spread and extinguish on in-between frames", () => {
+  const fireStates = [[20, 30], [20, 30, 24, 32], []];
+  const bus = new MessageBus();
+  const player = new Player(bus, new MessageBus());
+  player.rounds = [fireReplayRound(fireStates)];
+  const displayed = [];
+  bus.listen([Message.MessageType.TICKSTATEUPDATE], ({ tickstate }) => {
+    displayed.push(tickstate.firefootprintsList.map((fire) => fire.centersList));
+  });
+  for (const index of [3, 5, 1]) {
+    bus.emit({ msgtype: MSG_PROGRESS_MOVE, progress: index / 6 });
+  }
+  assert.deepEqual(displayed, [[fireStates[1]], [], [fireStates[0]]]);
+});
+
+test("worker-prepared hole fills survive transfer and are shared by unchanged footprints", () => {
+  const partial = [20, 30, 24.5, 30, 24.5, 34.5];
+  const closed = [...partial, 20, 34.5];
+  const { ticksList } = fireReplayRound([closed, closed, partial], 2);
+  const [first, next, later] = ticksList.flatMap(([tick]) => tick.tickstate?.firefootprintsList ?? []);
+  assert.match(first.coverage.fill, /^M/);
+  assert.equal(first.coverage, next.coverage);
+  assert.notEqual(later.coverage.fill, first.coverage.fill);
 });
 
 for (const withAssist of [false, true]) {

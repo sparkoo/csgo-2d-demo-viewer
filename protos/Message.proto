@@ -76,6 +76,7 @@ message TickState {
   repeated Player Players = 1;
   repeated Grenade Nades = 2;
   Bomb Bomb = 3;
+  repeated FireFootprint FireFootprints = 6;
 }
 
 message Init {
@@ -114,6 +115,12 @@ message Grenade {
   double y = 4;
   double z = 5;
   string action = 6;
+}
+
+message FireFootprint {
+  int32 id = 1;
+  repeated float centers = 2; // Interleaved X/Y, in radar percentages.
+  float radius = 3; // Patch radius in radar percentages.
 }
 
 message Bomb {
