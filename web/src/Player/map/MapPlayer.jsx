@@ -1,36 +1,29 @@
-import "./MapPlayer.css"
-import {Component} from "react";
+import "./MapPlayer.css";
 
-class MapPlayer extends Component {
+export default function MapPlayer({ player }) {
+  const position = {
+    left: `${player.x}%`,
+    top: `${player.y}%`,
+    background: player.alive
+      ? `linear-gradient(0deg, var(--${player.team}Color) ${player.hp}%, transparent 0%)`
+      : undefined,
+  };
+  const markerState = player.alive ? (player.flashed ? "flashed" : "") : "player--dead";
 
-  render() {
-    const posStyle = {
-      left: `${this.props.player.x}%`,
-      top: `${this.props.player.y}%`,
-      background: `linear-gradient(0deg, var(--${this.props.player.team}Color) ${this.props.player.hp}%, transparent 0%)`,
-    }
-    const rotStyle = {
-      transform: `rotate(${this.props.player.rotation}deg) translateY(-50%)`,
-    }
-    const playerClass = `player
-      ${this.props.player.team}
-      ${this.props.player.flashed ? "flashed" : ""}
-      ${!this.props.player.alive ? "dead" : ""}`
-    let playerArrow
-    if (this.props.player.alive) {
-      playerArrow = <div className={`playerArrow ${this.props.player.team}`} style={rotStyle}></div>
-    }
-
-    return (
-        <div className={playerClass} style={posStyle}>
-          <div className={`playerArrowContainer ${this.props.player.team}`}>
-            {playerArrow}
-          </div>
-          <div className="playerNameTag">{this.props.player.name}</div>
-          <div className={`playerMapWeapon ${this.props.player.weapon}`}></div>
-        </div>
-    );
-  }
+  return (
+    <div className={`player ${player.team} ${markerState}`} style={position}>
+      <div className="playerArrowContainer">
+        {player.alive ? (
+          <div className={`playerArrow ${player.team}`}
+            style={{ transform: `rotate(${player.rotation}deg) translateY(-50%)` }} />
+        ) : (
+          <svg className="playerDeathMarker" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M 3 3 L 13 13 M 13 3 L 3 13" />
+          </svg>
+        )}
+      </div>
+      <div className="playerNameTag">{player.name}</div>
+      {player.alive && <div className={`playerMapWeapon ${player.weapon}`} />}
+    </div>
+  );
 }
-
-export default MapPlayer
