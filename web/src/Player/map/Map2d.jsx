@@ -1,5 +1,6 @@
 import { Component } from "react";
 import { MSG_PLAY_CHANGE } from "../constants";
+import FireFootprints from "./FireFootprints";
 import KillFeed from "./KillFeed";
 import "./Map.css";
 import MapBomb from "./MapBomb";
@@ -54,6 +55,7 @@ class Map2d extends Component {
       players: [],
       shots: [],
       nades: [],
+      fireFootprints: [],
       nadeExplosions: [],
       bomb: { x: -100, y: -100 },
       zoom: 1,
@@ -96,6 +98,7 @@ class Map2d extends Component {
       this.setState({
         players: message.tickstate.playersList,
         nades: message.tickstate.nadesList,
+        fireFootprints: message.tickstate.firefootprintsList ?? [],
         bomb: message.tickstate.bomb,
       });
     }
@@ -108,6 +111,7 @@ class Map2d extends Component {
   }
 
   handleNadeExplosion(msg) {
+    if (msg.grenadeevent.action !== "explode") return;
     this.setState({
       nadeExplosions: [...this.state.nadeExplosions, msg.grenadeevent],
     });
@@ -242,10 +246,10 @@ class Map2d extends Component {
     const deltaX = clientX - gesture.last.clientX;
     const deltaY = clientY - gesture.last.clientY;
     gesture.last = { clientX, clientY };
-    this.setState(({ panX, panY }) => ({
+    this.setState(({ panX, panY, zoom }) => ({
       isDragging: true,
-      panX: panX + deltaX,
-      panY: panY + deltaY,
+      panX: panX + deltaX / zoom,
+      panY: panY + deltaY / zoom,
     }));
   };
 
@@ -273,9 +277,9 @@ class Map2d extends Component {
     e.preventDefault();
     if (this.gesture?.drawing) return;
     const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
-    this.setState({
-      zoom: Math.min(Math.max(this.state.zoom * zoomFactor, 1), 2.5),
-    });
+    const zoom = Math.min(Math.max(this.state.zoom * zoomFactor, 1), 2.5);
+    if (zoom === 1) this.resetZoom();
+    else this.setState({ zoom });
   };
 
   resetZoom() {
@@ -292,6 +296,7 @@ class Map2d extends Component {
       backgroundImage: `url(${mapImage})`,
       transform: `scale(${this.state.zoom}) translate(${this.state.panX}px, ${this.state.panY}px)`,
       transformOrigin: "center",
+      transition: this.state.isDragging ? "none" : undefined,
       cursor: this.state.markerActive ? "crosshair" : this.state.isDragging ? "grabbing" : "grab",
     };
     const playerComponents = [];
@@ -346,6 +351,7 @@ class Map2d extends Component {
           onLostPointerCapture={this.handlePointerCancel}
           onWheel={this.handleWheel}
         >
+          <FireFootprints footprints={this.state.fireFootprints} />
           {playerComponents}
           {nadeComponents}
           {shots}

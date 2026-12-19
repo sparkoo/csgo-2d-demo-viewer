@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { decodeMessage } from "./decodeMessage.js";
+import MessageBus from "./MessageBus.js";
+import Player from "./Player.js";
+import { MSG_PROGRESS_MOVE } from "./constants.js";
 
 const { Message, Round, Init } = globalThis.proto;
 
@@ -46,6 +49,122 @@ test("preserves initialization and completion messages", () => {
   assert.deepEqual(decodeMessage(end.serializeBinary()), end.toObject());
 });
 
+test("preserves bomb events and round win cues on frames without a state snapshot", () => {
+  const { Bomb } = globalThis.proto;
+  const round = new Round();
+  for (const [frame, state] of [[5, Bomb.BombState.PLANTED], [7, Bomb.BombState.DEFUSING], [9, Bomb.BombState.DEFUSED], [13, Bomb.BombState.EXPLODE]]) {
+    const bomb = new Bomb();
+    bomb.setState(state);
+    const event = new Message();
+    event.setMsgtype(Message.MessageType.BOMBEVENTTYPE);
+    event.setTick(frame);
+    event.setBombevent(bomb);
+    round.addTicks(event);
+  }
+  const beep = new Message();
+  beep.setMsgtype(Message.MessageType.BOMBTICKTYPE);
+  beep.setTick(17);
+  round.addTicks(beep);
+  const won = new Message();
+  const result = new Round();
+  result.setWinner("CT");
+  won.setMsgtype(Message.MessageType.ROUNDWONTYPE);
+  won.setTick(21);
+  won.setRound(result);
+  round.addTicks(won);
+
+  const message = new Message();
+  message.setMsgtype(6);
+  message.setRound(round);
+  const decoded = decodeMessage(message.serializeBinary());
+  assert.deepEqual(decoded.round.ticksList.map(([tick]) => [tick.msgtype, tick.tick, tick.bombevent?.state, tick.round?.winner]), [
+    [16, 5, 5, undefined],
+    [16, 7, 1, undefined],
+    [16, 9, 2, undefined],
+    [16, 13, 3, undefined],
+    [17, 17, undefined, undefined],
+    [18, 21, undefined, "CT"],
+  ]);
+});
+
+test("preserves the confirmed knife kill flag in frag events", () => {
+  const kill = new Message();
+  const frag = new globalThis.proto.Frag();
+  frag.setWeapon("knife");
+  frag.setIsknifekill(true);
+  kill.setMsgtype(Message.MessageType.FRAGTYPE);
+  kill.setFrag(frag);
+  assert.equal(decodeMessage(kill.serializeBinary()).frag.isknifekill, true);
+  frag.setIsknifekill(false);
+  assert.equal(decodeMessage(kill.serializeBinary()).frag.isknifekill, false);
+});
+
+function fireReplayRound(fireStates, radius = 0.75) {
+  const { FireFootprint, TickState } = globalThis.proto;
+  const round = new Round();
+  fireStates.forEach((centers, i) => {
+    const tick = new Message();
+    tick.setMsgtype(Message.MessageType.TICKSTATEUPDATE);
+    tick.setTick(i * 4);
+    const state = new TickState();
+    if (centers.length) {
+      const fire = new FireFootprint();
+      fire.setId(11);
+      fire.setCentersList(centers);
+      fire.setRadius(radius);
+      state.addFirefootprints(fire);
+    }
+    tick.setTickstate(state);
+    round.addTicks(tick);
+    const empty = new Message();
+    empty.setMsgtype(Message.MessageType.EMPTYTYPE);
+    empty.setTick(i * 4 + 1);
+    round.addTicks(empty);
+  });
+  const message = new Message();
+  message.setMsgtype(Message.MessageType.ROUNDTYPE);
+  message.setRound(round);
+  return structuredClone(decodeMessage(message.serializeBinary())).round;
+}
+
+test("seeking before the first snapshot never emits a future state", () => {
+  const bus = new MessageBus();
+  const player = new Player(bus, new MessageBus());
+  const round = fireReplayRound([[], [20, 30]]);
+  round.ticksList.shift(); // Start on the empty frame before the fire ignites.
+  player.rounds = [round];
+  const emitted = [];
+  bus.listen([Message.MessageType.EMPTYTYPE, Message.MessageType.TICKSTATEUPDATE],
+    (msg) => emitted.push(msg.tick));
+  player.seek(0);
+  assert.deepEqual(emitted, [1]);
+});
+
+test("seek restores the recorded fire spread and extinguish on in-between frames", () => {
+  const fireStates = [[20, 30], [20, 30, 24, 32], []];
+  const bus = new MessageBus();
+  const player = new Player(bus, new MessageBus());
+  player.rounds = [fireReplayRound(fireStates)];
+  const displayed = [];
+  bus.listen([Message.MessageType.TICKSTATEUPDATE], ({ tickstate }) => {
+    displayed.push(tickstate.firefootprintsList.map((fire) => fire.centersList));
+  });
+  for (const index of [3, 5, 1]) {
+    bus.emit({ msgtype: MSG_PROGRESS_MOVE, progress: index / 6 });
+  }
+  assert.deepEqual(displayed, [[fireStates[1]], [], [fireStates[0]]]);
+});
+
+test("worker-prepared hole fills survive transfer and are shared by unchanged footprints", () => {
+  const partial = [20, 30, 24.5, 30, 24.5, 34.5];
+  const closed = [...partial, 20, 34.5];
+  const { ticksList } = fireReplayRound([closed, closed, partial], 2);
+  const [first, next, later] = ticksList.flatMap(([tick]) => tick.tickstate?.firefootprintsList ?? []);
+  assert.match(first.coverage.fill, /^M/);
+  assert.equal(first.coverage, next.coverage);
+  assert.notEqual(later.coverage.fill, first.coverage.fill);
+});
+
 for (const withAssist of [false, true]) {
   test(`preserves kill assist data through round decoding (assist=${withAssist})`, () => {
     const frag = new globalThis.proto.Frag();
@@ -77,3 +196,96 @@ for (const withAssist of [false, true]) {
     assert.equal(decoded.round.endreason, 8);
   });
 }
+
+function smokeReplayRound() {
+  const { Grenade, SmokeCutout, TickState } = globalThis.proto;
+  const mask = new Uint8Array(128);
+  mask[64] = 3;
+  const round = new Round();
+  for (const frame of [4, 8, 12]) {
+    const smoke = new Grenade();
+    smoke.setKind("smoke");
+    smoke.setAction("explode");
+    smoke.setSmokemaskid(1);
+    if (frame === 4) {
+      smoke.setSmokemask(mask);
+      smoke.setSmokecellsize(0.25);
+    }
+    if (frame === 8) {
+      const cutout = new SmokeCutout();
+      cutout.setX(4.5);
+      cutout.setY(16.5);
+      cutout.setRadius(12);
+      smoke.addSmokecutouts(cutout);
+    }
+    const state = new TickState();
+    state.addNades(smoke);
+    const tick = new Message();
+    tick.setMsgtype(Message.MessageType.TICKSTATEUPDATE);
+    tick.setTick(frame);
+    tick.setTickstate(state);
+    round.addTicks(tick);
+    const empty = new Message();
+    empty.setMsgtype(Message.MessageType.EMPTYTYPE);
+    empty.setTick(frame + 1);
+    round.addTicks(empty);
+  }
+  const message = new Message();
+  message.setMsgtype(6);
+  message.setRound(round);
+  return structuredClone(decodeMessage(message.serializeBinary())).round;
+}
+
+test("smoke snapshots share the worker's footprint but keep their own HE cutouts", () => {
+  const [before, clearing, refilled] = smokeReplayRound().ticksList
+    .flatMap(([tick]) => tick.tickstate?.nadesList ?? []);
+  assert.equal(before.smokeFootprint, clearing.smokeFootprint);
+  assert.equal(before.smokeFootprint, refilled.smokeFootprint);
+  assert.match(before.smokeFootprint.path, /Q/);
+  assert.equal(before.smokeFootprint.size, 8);
+  assert.deepEqual(before.smokecutoutsList, []);
+  assert.deepEqual(clearing.smokecutoutsList, [{ x: 4.5, y: 16.5, radius: 12 }]);
+  assert.deepEqual(refilled.smokecutoutsList, []);
+});
+
+test("seeking to non-snapshot ticks restores clearing or refilled smoke", () => {
+  const bus = new MessageBus();
+  const player = new Player(bus, new MessageBus());
+  const round = smokeReplayRound();
+  player.rounds = [round];
+  const displayed = [];
+  bus.listen([Message.MessageType.TICKSTATEUPDATE], (msg) => {
+    displayed.push([msg.tick, msg.tickstate.nadesList[0].smokecutoutsList.length]);
+  });
+  for (const index of [3, 5, 1]) {
+    bus.emit({ msgtype: MSG_PROGRESS_MOVE, progress: index / round.ticksList.length });
+  }
+  assert.deepEqual(displayed, [[8, 1], [12, 0], [4, 0]]);
+});
+
+test("a sorted grenade can reference a mask defined later in the same tick", () => {
+  const { Grenade, TickState } = globalThis.proto;
+  const state = new TickState();
+  for (const id of [1, 2]) {
+    const smoke = new Grenade();
+    smoke.setId(id);
+    smoke.setSmokemaskid(1);
+    if (id === 2) {
+      smoke.setSmokemask(new Uint8Array(128).fill(255));
+      smoke.setSmokecellsize(0.25);
+    }
+    state.addNades(smoke);
+  }
+  const tick = new Message();
+  tick.setMsgtype(Message.MessageType.TICKSTATEUPDATE);
+  tick.setTickstate(state);
+  const round = new Round();
+  round.addTicks(tick);
+  const message = new Message();
+  message.setMsgtype(6);
+  message.setRound(round);
+  const [[snapshot]] = decodeMessage(message.serializeBinary()).round.ticksList;
+  const [first, second] = snapshot.tickstate.nadesList;
+  assert.ok(first.smokeFootprint.path);
+  assert.equal(first.smokeFootprint, second.smokeFootprint);
+});

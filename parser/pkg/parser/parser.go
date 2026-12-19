@@ -16,14 +16,6 @@ import (
 	"go.uber.org/zap"
 )
 
-var zeroVector = r3.Vector{
-	X: 0,
-	Y: 0,
-	Z: 0,
-}
-
-const velocityDelta = 0.000001 //nolint:golint,unused // unused now
-
 type RoundTimer struct {
 	lastRoundStart time.Duration
 }
@@ -47,6 +39,7 @@ func Parse(demoFile io.Reader, handler func(msg *message.Message, state *dem.Gam
 func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *dem.GameState)) error {
 	parseTimer := time.Now()
 	gameStarted := false
+	firstRoundFrame := false
 	var mapCS MapCS
 
 	parser.RegisterNetMessageHandler(func(e *demsg.CSVCMsg_ServerInfo) {
@@ -65,10 +58,19 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 	}
 
 	bombH := newBombHandler(parser)
+	var smokes smokeFootprints
 
 	parser.RegisterEventHandler(func(ge events.GrenadeEventIf) {
+		if he, ok := ge.(events.HeExplode); ok && gameStarted {
+			smokes.recordBlast(he.Position, parser.CurrentTime(), parser.GameState().GrenadeProjectiles())
+		}
 		msg := handleGrenadeEvent(ge, &mapCS, NewRoundMessage(parser))
 		roundMessage.Add(msg)
+	})
+
+	parser.RegisterEventHandler(func(e events.InfernoStart) {
+		entity := e.Inferno.Entity
+		roundMessage.Add(grenadeEffect(NewRoundMessage(parser), &mapCS, entity.ID(), entity.Position(), "fire", "start"))
 	})
 
 	parser.RegisterEventHandler(func(e events.WeaponFire) {
@@ -79,6 +81,7 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 	parser.RegisterEventHandler(func(e events.Kill) {
 		frag := &message.Frag{
 			Weapon:        convertWeapon(e.Weapon.Type),
+			IsKnifeKill:   e.Weapon.Type == common.EqKnife,
 			IsHeadshot:    e.IsHeadshot,
 			IsWallbang:    e.IsWallBang(),
 			AssistedFlash: e.AssistedFlash,
@@ -134,6 +137,10 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 	parser.RegisterEventHandler(func(e events.RoundEnd) {
 		roundMessage.Winner = team(e.Winner)
 		roundMessage.EndReason = convertRoundEndReason(e.Reason)
+		bombH.stopCountdown()
+		if gameStarted {
+			roundMessage.Add(roundWinMessage(roundMessage.Winner, e.Reason, int32(parser.CurrentFrame())))
+		}
 		log.L().Debug("endround", zap.Int("reason", int(e.Reason)))
 
 		// send round message if this is the last round (EndTick set by GamePhaseChanged handler)
@@ -149,14 +156,23 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 
 	parser.RegisterEventHandler(func(e events.RoundStart) {
 		readyForNewRound = true
+		bombH.stopCountdown()
 	})
 
-	bombH.registerEvents()
+	bombH.registerEvents(func() {
+		roundMessage.Add(&message.Message{
+			MsgType:   message.Message_BombEventType,
+			Tick:      int32(parser.CurrentFrame()),
+			BombEvent: bombH.message(&mapCS),
+		})
+	})
 
 	parser.RegisterEventHandler(func(e events.RoundFreezetimeEnd) {
+		firstRoundFrame = true
 		if readyForNewRound {
 			readyForNewRound = false
 			roundMessage = message.NewRound(parser.CurrentFrame())
+			smokes = smokeFootprints{}
 			currentRoundTimer.lastRoundStart = parser.CurrentTime()
 			roundMessage.TeamState = message.CreateTeamUpdateMessage(parser.GameState())
 			roundMessage.FreezetimeEndTick = int32(parser.CurrentFrame())
@@ -222,8 +238,15 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 		}
 
 		bombH.tick()
+		if bombH.countdown.beepDue(parser.CurrentTime()) {
+			roundMessage.Add(&message.Message{
+				MsgType: message.Message_BombTickType,
+				Tick:    int32(parser.CurrentFrame()),
+			})
+		}
 
-		if parser.CurrentFrame()%4 != 0 {
+		// Give seeks a baseline even when freeze time ends between samples.
+		if !firstRoundFrame && parser.CurrentFrame()%4 != 0 {
 			roundMessage.Add(&message.Message{
 				MsgType: message.Message_EmptyType,
 				Tick:    int32(parser.CurrentFrame()),
@@ -231,26 +254,54 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 			continue
 		}
 
-		roundMessage.Add(createTickStateMessage(parser.GameState(), &mapCS, parser, bombH))
+		firstRoundFrame = false
+		roundMessage.Add(createTickStateMessage(parser.GameState(), &mapCS, parser, bombH, &smokes))
+	}
+}
+
+func roundWinMessage(winner string, reason events.RoundEndReason, tick int32) *message.Message {
+	if winner != "T" && winner != "CT" {
+		return nil
+	}
+	// The bomb resolution already has its own cue.
+	if reason == events.RoundEndReasonTargetBombed || reason == events.RoundEndReasonBombDefused {
+		return nil
+	}
+	return &message.Message{
+		MsgType: message.Message_RoundWonType,
+		Tick:    tick,
+		Round:   &message.Round{Winner: winner},
 	}
 }
 
 func handleGrenadeEvent(ge events.GrenadeEventIf, mapCS *MapCS, msg *message.Message) *message.Message {
-	x, y := translatePosition(ge.Base().Position, mapCS)
+	event := ge.Base()
 	switch ge.(type) {
-	case events.FlashExplode, events.HeExplode:
-		msg.MsgType = message.Message_GrenadeEventType
-		msg.GrenadeEvent = &message.Grenade{
-			Id:     int32(ge.Base().GrenadeEntityID),
-			Kind:   WeaponsEqType[ge.Base().Grenade.Type],
-			X:      x,
-			Y:      y,
-			Z:      ge.Base().Position.Z,
-			Action: "explode",
-		}
-		return msg
+	case events.FlashExplode:
+		return grenadeEffect(msg, mapCS, event.GrenadeEntityID, event.Position, "flash", "explode")
+	case events.HeExplode:
+		return grenadeEffect(msg, mapCS, event.GrenadeEntityID, event.Position, "he", "explode")
+	case events.SmokeStart:
+		return grenadeEffect(msg, mapCS, event.GrenadeEntityID, event.Position, "smoke", "start")
+	case events.DecoyStart:
+		return grenadeEffect(msg, mapCS, event.GrenadeEntityID, event.Position, "decoy", "start")
+	default:
+		return nil
 	}
-	return nil
+}
+
+func grenadeEffect(msg *message.Message, mapCS *MapCS, id int, pos r3.Vector, kind, action string) *message.Message {
+	x, y := translatePosition(pos, mapCS)
+	msg.MsgType = message.Message_GrenadeEventType
+	msg.GrenadeEvent = &message.Grenade{
+		Id:     int32(id),
+		Kind:   kind,
+		X:      x,
+		Y:      y,
+		Z:      pos.Z,
+		Action: action,
+	}
+	return msg
 }
 
 func handleWeaponFireEvent(e events.WeaponFire, mapCS *MapCS, msg *message.Message) *message.Message {
@@ -274,7 +325,7 @@ func NewRoundMessage(parser *dem.Parser) *message.Message {
 	}
 }
 
-func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parser, bombH *bombHandler) *message.Message {
+func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parser, bombH *bombHandler, smokes *smokeFootprints) *message.Message {
 	msgPlayers := make([]*message.Player, 0)
 	for _, p := range tick.TeamTerrorists().Members() {
 		msgPlayers = append(msgPlayers, transformPlayer(p, mapCS))
@@ -295,42 +346,22 @@ func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parse
 				continue
 			}
 		}
-		if g.WeaponInstance.Type == common.EqSmoke {
-			if exploded, ok := g.Entity.PropertyValue("m_bDidSmokeEffect"); ok && exploded.BoolVal() {
-				action = "explode"
-			}
+		if isActiveSmoke(g) {
+			action = "explode"
 		}
-		// if g.WeaponInstance.Type == common.EqDecoy {
-		// TODO: fix decoy firing when not moving
-		// vel := g.Velocity()
-		// if vel.Distance(zeroVector) <= velocityDelta {
-		// 	action = "explode"
-		// }
-		// }
 		x, y := translatePosition(g.Position(), mapCS)
-		nades = append(nades, &message.Grenade{
+		nade := &message.Grenade{
 			Id:     int32(g.Entity.ID()),
 			Kind:   WeaponsEqType[g.WeaponInstance.Type],
 			X:      x,
 			Y:      y,
 			Z:      g.Position().Z,
 			Action: action,
-		})
-	}
-
-	for _, inferno := range tick.Infernos() {
-		for _, fire := range inferno.Fires().Active().ConvexHull3D().Vertices {
-			x, y := translatePosition(fire, mapCS)
-			dist := int(fire.Distance(zeroVector) * 100_000)
-			nades = append(nades, &message.Grenade{
-				Id:     int32(inferno.Entity.ID() + dist),
-				Kind:   "fire",
-				X:      x,
-				Y:      y,
-				Z:      fire.Z,
-				Action: "explode",
-			})
 		}
+		if g.WeaponInstance.Type == common.EqSmoke && action == "explode" {
+			smokes.setFootprint(nade, g, mapCS, parser.CurrentTime())
+		}
+		nades = append(nades, nade)
 	}
 
 	sort.Slice(nades, func(i, j int) bool {
@@ -341,9 +372,10 @@ func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parse
 		MsgType: message.Message_TickStateUpdate,
 		Tick:    int32(parser.CurrentFrame()),
 		TickState: &message.TickState{
-			Players: msgPlayers,
-			Nades:   nades,
-			Bomb:    bombH.message(mapCS),
+			Players:        msgPlayers,
+			Nades:          nades,
+			Bomb:           bombH.message(mapCS),
+			FireFootprints: fireFootprints(tick.Infernos(), mapCS),
 		},
 	}
 }

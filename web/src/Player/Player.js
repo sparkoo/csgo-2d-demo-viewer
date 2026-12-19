@@ -9,7 +9,7 @@ import {
   MSG_PLAY_SPEED,
   MSG_PLAY_TOGGLE,
   MSG_PROGRESS_MOVE,
-} from "./constants";
+} from "./constants.js";
 
 const defaultInterval = 16;
 
@@ -75,25 +75,33 @@ class Player {
             this.playRound(this.playingRoundI + msg.increment + 1);
             break;
           case MSG_PLAY_SPEED:
-            this.stop();
             this.interval = defaultInterval / msg.speed;
             this.play();
-            // console.log(this.interval)
             break;
           case MSG_PROGRESS_MOVE:
-            clearInterval(this.player);
-            this.playing = false;
-            let round = this.rounds[this.playingRoundI];
-            this.currentTickI = Math.round(
-              round.ticksList.length * msg.progress
-            );
-            this.playTick(round.ticksList[this.currentTickI]);
+            this.seek(msg.progress);
             break;
           default:
             console.log("unknown message [Player.js]", msg);
         }
       }.bind(this)
     );
+  }
+
+  seek(progress) {
+    const ticks = this.rounds[this.playingRoundI]?.ticksList;
+    if (!ticks?.length || !Number.isFinite(progress)) return;
+    this.stop();
+    const target = Math.max(0, Math.min(ticks.length - 1, Math.round(ticks.length * progress)));
+    this.currentTickI = target;
+
+    const snapshotAt = (i) => ticks[i].find((msg) => msg.msgtype === 1);
+    if (!snapshotAt(target)) {
+      let snapshot;
+      for (let i = target - 1; i >= 0 && !snapshot; i--) snapshot = snapshotAt(i);
+      if (snapshot) this.messageBus.emit(snapshot);
+    }
+    this.playTick(ticks[target]);
   }
 
   handleAddRound(roundMsg) {
@@ -111,33 +119,33 @@ class Player {
     this.loading = false;
   }
 
-  switchPlaying(playing) {
+  switchPlaying(playing, finished = false) {
     this.playing = playing;
     this.messageBus.emit({
       msgtype: MSG_PLAY_CHANGE,
       playing: playing,
+      finished,
     });
   }
 
-  stop() {
-    this.switchPlaying(false);
+  stop({ finished = false } = {}) {
+    this.switchPlaying(false, finished);
     clearInterval(this.player);
   }
 
   play() {
     this.switchPlaying(true);
     let round = this.rounds[this.playingRoundI];
-    // handleScoreUpdate(round.TeamState)
-    // this.highlightActiveRound(this.playingRoundI)
     clearInterval(this.player);
     this.player = setInterval(
       function () {
         if (this.currentTickI >= round.ticksList.length) {
           if (this.playingRoundI + 1 >= this.rounds.length) {
-            this.stop();
+            this.stop({ finished: true });
           } else {
             this.playRound(this.playingRoundI + 2);
           }
+          return;
         }
         if (!this.playing) {
           clearInterval(this.player);
