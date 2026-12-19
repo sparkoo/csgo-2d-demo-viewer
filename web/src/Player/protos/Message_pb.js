@@ -17,9 +17,9 @@ import jspb from "google-protobuf";
 var goog = jspb;
 var global =
     (typeof globalThis !== 'undefined' && globalThis) ||
-    (typeof window !== 'undefined' && window) ||
-    (typeof global !== 'undefined' && global) ||
-    (typeof self !== 'undefined' && self) ||
+    (typeof window !== 'undefined') && window ||
+    (typeof global !== 'undefined') && global ||
+    (typeof self !== 'undefined') && self ||
     (function () { return this; }).call(null) ||
     Function('return this')();
 
@@ -379,7 +379,8 @@ proto.csgo.Message.toObject = function(includeInstance, msg) {
     frag: (f = msg.getFrag()) && proto.csgo.Frag.toObject(includeInstance, f),
     demo: (f = msg.getDemo()) && proto.csgo.Demo.toObject(includeInstance, f),
     grenadeevent: (f = msg.getGrenadeevent()) && proto.csgo.Grenade.toObject(includeInstance, f),
-    message: jspb.Message.getFieldWithDefault(msg, 13, "")
+    message: jspb.Message.getFieldWithDefault(msg, 13, ""),
+    bombevent: (f = msg.getBombevent()) && proto.csgo.Bomb.toObject(includeInstance, f)
   };
 
   if (includeInstance) {
@@ -477,6 +478,11 @@ proto.csgo.Message.deserializeBinaryFromReader = function(msg, reader) {
     case 13:
       var value = /** @type {string} */ (reader.readString());
       msg.setMessage(value);
+      break;
+    case 14:
+      var value = new proto.csgo.Bomb;
+      reader.readMessage(value,proto.csgo.Bomb.deserializeBinaryFromReader);
+      msg.setBombevent(value);
       break;
     default:
       reader.skipField();
@@ -608,6 +614,14 @@ proto.csgo.Message.serializeBinaryToWriter = function(message, writer) {
       f
     );
   }
+  f = message.getBombevent();
+  if (f != null) {
+    writer.writeMessage(
+      14,
+      f,
+      proto.csgo.Bomb.serializeBinaryToWriter
+    );
+  }
 };
 
 
@@ -628,7 +642,10 @@ proto.csgo.Message.MessageType = {
   FRAGTYPE: 11,
   PLAYREQUESTTYPE: 12,
   ERRORTYPE: 13,
-  GRENADEEVENTTYPE: 14
+  GRENADEEVENTTYPE: 14,
+  BOMBEVENTTYPE: 16,
+  BOMBTICKTYPE: 17,
+  ROUNDWONTYPE: 18
 };
 
 /**
@@ -1070,6 +1087,43 @@ proto.csgo.Message.prototype.clearMessage = function() {
  */
 proto.csgo.Message.prototype.hasMessage = function() {
   return jspb.Message.getField(this, 13) != null;
+};
+
+
+/**
+ * optional Bomb bombEvent = 14;
+ * @return {?proto.csgo.Bomb}
+ */
+proto.csgo.Message.prototype.getBombevent = function() {
+  return /** @type{?proto.csgo.Bomb} */ (
+    jspb.Message.getWrapperField(this, proto.csgo.Bomb, 14));
+};
+
+
+/**
+ * @param {?proto.csgo.Bomb|undefined} value
+ * @return {!proto.csgo.Message} returns this
+*/
+proto.csgo.Message.prototype.setBombevent = function(value) {
+  return jspb.Message.setWrapperField(this, 14, value);
+};
+
+
+/**
+ * Clears the message field making it undefined.
+ * @return {!proto.csgo.Message} returns this
+ */
+proto.csgo.Message.prototype.clearBombevent = function() {
+  return this.setBombevent(undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.csgo.Message.prototype.hasBombevent = function() {
+  return jspb.Message.getField(this, 14) != null;
 };
 
 
@@ -2750,7 +2804,8 @@ proto.csgo.Frag.toObject = function(includeInstance, msg) {
     noscope: jspb.Message.getBooleanFieldWithDefault(msg, 10, false),
     throughsmoke: jspb.Message.getBooleanFieldWithDefault(msg, 11, false),
     assistername: jspb.Message.getFieldWithDefault(msg, 12, ""),
-    assisterteam: jspb.Message.getFieldWithDefault(msg, 13, "")
+    assisterteam: jspb.Message.getFieldWithDefault(msg, 13, ""),
+    isknifekill: jspb.Message.getBooleanFieldWithDefault(msg, 14, false)
   };
 
   if (includeInstance) {
@@ -2838,6 +2893,10 @@ proto.csgo.Frag.deserializeBinaryFromReader = function(msg, reader) {
     case 13:
       var value = /** @type {string} */ (reader.readString());
       msg.setAssisterteam(value);
+      break;
+    case 14:
+      var value = /** @type {boolean} */ (reader.readBool());
+      msg.setIsknifekill(value);
       break;
     default:
       reader.skipField();
@@ -2956,6 +3015,13 @@ proto.csgo.Frag.serializeBinaryToWriter = function(message, writer) {
   if (f.length > 0) {
     writer.writeString(
       13,
+      f
+    );
+  }
+  f = message.getIsknifekill();
+  if (f) {
+    writer.writeBool(
+      14,
       f
     );
   }
@@ -3193,6 +3259,24 @@ proto.csgo.Frag.prototype.getAssisterteam = function() {
  */
 proto.csgo.Frag.prototype.setAssisterteam = function(value) {
   return jspb.Message.setProto3StringField(this, 13, value);
+};
+
+
+/**
+ * optional bool IsKnifeKill = 14;
+ * @return {boolean}
+ */
+proto.csgo.Frag.prototype.getIsknifekill = function() {
+  return /** @type {boolean} */ (jspb.Message.getBooleanFieldWithDefault(this, 14, false));
+};
+
+
+/**
+ * @param {boolean} value
+ * @return {!proto.csgo.Frag} returns this
+ */
+proto.csgo.Frag.prototype.setIsknifekill = function(value) {
+  return jspb.Message.setProto3BooleanField(this, 14, value);
 };
 
 

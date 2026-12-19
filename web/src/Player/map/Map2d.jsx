@@ -100,6 +100,7 @@ class Map2d extends Component {
   }
 
   handleNadeExplosion(msg) {
+    if (msg.grenadeevent.action !== "explode") return;
     this.setState({
       nadeExplosions: [...this.state.nadeExplosions, msg.grenadeevent],
     });
