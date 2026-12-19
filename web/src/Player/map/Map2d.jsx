@@ -1,12 +1,15 @@
 import { Component } from "react";
 import { MSG_GRENADE_STATE_UPDATE, MSG_PLAY_CHANGE, MSG_PLAY_ROUND_UPDATE } from "../constants";
+import FireFootprints from "./FireFootprints";
 import { trailBands, trailImpactDots, trailOpacity } from "./grenadeTrail";
 import KillFeed from "./KillFeed";
 import "./Map.css";
 import MapBomb from "./MapBomb";
 import MapNade from "./MapNade";
+import MapGrenadeTimer from "./MapGrenadeTimer";
 import MapPlayer from "./MapPlayer";
 import MapShot from "./MapShot";
+import { hasDragged, mapPoint } from "./mapPointer.js";
 
 // Import map overviews
 import deAncient from "../../assets/overviews/de_ancient.png";
@@ -54,20 +57,24 @@ class Map2d extends Component {
       players: [],
       shots: [],
       nades: [],
-      grenadeTracers: [],
+      fireFootprints: [],
       nadeExplosions: [],
+      grenadeTimers: [],
+      grenadeTracers: [],
       bomb: { x: -100, y: -100 },
       zoom: 1,
       panX: 0,
       panY: 0,
       isDragging: false,
-      lastMouseX: 0,
-      lastMouseY: 0,
+      markerActive: false,
+      annotations: { "": [], _lower: [] },
     };
 
     props.messageBus.listen([4], this.onMessage.bind(this));
     props.messageBus.listen([1], this.tickUpdate.bind(this));
-    props.messageBus.listen([MSG_GRENADE_STATE_UPDATE], this.updateGrenades.bind(this));
+    props.messageBus.listen([MSG_GRENADE_STATE_UPDATE], ({ tickstate }) => {
+      this.setState({ nades: tickstate.nadesList, grenadeTracers: tickstate.tracersList });
+    });
     props.messageBus.listen([9], this.handleShot.bind(this));
     props.messageBus.listen(
       [MSG_PLAY_CHANGE],
@@ -79,11 +86,19 @@ class Map2d extends Component {
       }.bind(this),
     );
     props.messageBus.listen([14], this.handleNadeExplosion.bind(this));
-    props.messageBus.listen([MSG_PLAY_ROUND_UPDATE], () => {
-      this.setState({ nades: [], grenadeTracers: [] });
-    });
+    props.messageBus.listen([MSG_PLAY_ROUND_UPDATE], () => this.setState({ grenadeTracers: [], grenadeTimers: [], nades: [], fireFootprints: [] }));
+  }
 
-    document.addEventListener("keydown", this.handleKeyDown.bind(this));
+  componentDidMount() {
+    document.addEventListener("keydown", this.handleKeyDown);
+    document.addEventListener("keyup", this.handleKeyUp);
+    window.addEventListener("blur", this.handleBlur);
+  }
+
+  componentWillUnmount() {
+    document.removeEventListener("keydown", this.handleKeyDown);
+    document.removeEventListener("keyup", this.handleKeyUp);
+    window.removeEventListener("blur", this.handleBlur);
   }
 
   tickUpdate(message) {
@@ -92,16 +107,11 @@ class Map2d extends Component {
         players: message.tickstate.playersList,
         nades: message.tickstate.nadesList,
         grenadeTracers: message.tickstate.tracersList ?? [],
+        grenadeTimers: message.tickstate.effecttimersList ?? [],
+        fireFootprints: message.tickstate.firefootprintsList ?? [],
         bomb: message.tickstate.bomb,
       });
     }
-  }
-
-  updateGrenades({ tickstate }) {
-    this.setState((state) => ({
-      nades: [...tickstate.nadesList, ...state.nades.filter((n) => n.kind === "fire")],
-      grenadeTracers: tickstate.tracersList,
-    }));
   }
 
   handleShot(msg) {
@@ -111,6 +121,7 @@ class Map2d extends Component {
   }
 
   handleNadeExplosion(msg) {
+    if (msg.grenadeevent.action !== "explode") return;
     this.setState({
       nadeExplosions: [...this.state.nadeExplosions, msg.grenadeevent],
     });
@@ -130,10 +141,12 @@ class Map2d extends Component {
   setMapName(name) {
     const hasLower =
       name === "de_nuke" || name === "de_train" || name === "de_vertigo";
+    this.endGesture();
     this.setState({
       mapName: name,
       layer: "",
       hasLower: hasLower,
+      annotations: { "": [], _lower: [] },
     });
   }
 
@@ -155,73 +168,146 @@ class Map2d extends Component {
 
   toggleLayer() {
     if (this.state.hasLower) {
+      this.endGesture();
       this.setState({
         layer: this.state.layer === "_lower" ? "" : "_lower",
       });
     }
   }
 
-  handleKeyDown(event) {
-    if (event.key === "q" || event.key === "Q") {
-      this.toggleLayer();
-    } else if (event.key === "w" || event.key === "W") {
-      this.resetZoom();
+  handleKeyDown = (event) => {
+    if (event.key === "Control") {
+      this.setState({ markerActive: true });
+    } else if (event.key === "Escape") {
+      this.endGesture();
+      this.clearAnnotations();
+    } else if (!event.ctrlKey && !event.metaKey) {
+      if (event.key.toLowerCase() === "q") this.toggleLayer();
+      else if (event.key.toLowerCase() === "w") this.resetZoom();
     }
+  };
+
+  handleKeyUp = (event) => {
+    if (event.key !== "Control" || event.ctrlKey) return;
+    if (this.gesture?.drawing) this.endGesture();
+    this.setState({ markerActive: false });
+  };
+
+  handleBlur = () => {
+    this.endGesture();
+    this.setState({ markerActive: false });
+  };
+
+  clearAnnotations() {
+    this.setState(({ annotations, layer }) => ({
+      annotations: { ...annotations, [layer]: [] },
+    }));
   }
 
-  handleMouseDown = (e) => {
-    if (this.state.zoom > 1) {
-      this.setState({
-        isDragging: true,
-        lastMouseX: e.clientX,
-        lastMouseY: e.clientY,
-      });
+  handlePointerDown = (event) => {
+    if (!event.isPrimary || event.button !== 0 || this.gesture) return;
+    const { pointerId, clientX, clientY, ctrlKey, currentTarget } = event;
+    const { layer } = this.state;
+    this.gesture = {
+      pointerId,
+      drawing: ctrlKey,
+      dragged: false,
+      start: { clientX, clientY },
+      last: { clientX, clientY },
+    };
+    currentTarget.setPointerCapture(pointerId);
+
+    if (ctrlKey) {
+      event.preventDefault();
+      const point = mapPoint(currentTarget.getBoundingClientRect(), event);
+      this.gesture.lastPoint = point;
+      this.setState(({ annotations }) => ({
+        annotations: { ...annotations, [layer]: [...annotations[layer], `M${point} L${point}`] },
+      }));
     }
   };
 
-  handleMouseMove = (e) => {
-    if (this.state.isDragging) {
-      const deltaX = e.clientX - this.state.lastMouseX;
-      const deltaY = e.clientY - this.state.lastMouseY;
-      this.setState({
-        panX: this.state.panX + deltaX,
-        panY: this.state.panY + deltaY,
-        lastMouseX: e.clientX,
-        lastMouseY: e.clientY,
-      });
+  handlePointerMove = (event) => {
+    if (event.ctrlKey !== this.state.markerActive) {
+      this.setState({ markerActive: event.ctrlKey });
     }
+    const gesture = this.gesture;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+
+    if (gesture.drawing) {
+      if (!event.ctrlKey) {
+        this.endGesture();
+        return;
+      }
+      const point = mapPoint(event.currentTarget.getBoundingClientRect(), event);
+      if (point === gesture.lastPoint) return;
+      gesture.lastPoint = point;
+      this.setState(({ layer, annotations }) => {
+        const strokes = annotations[layer];
+        const updated = [...strokes.slice(0, -1), `${strokes.at(-1)} L${point}`];
+        return { annotations: { ...annotations, [layer]: updated } };
+      });
+      return;
+    }
+
+    gesture.dragged ||= hasDragged(gesture.start, event);
+    if (!gesture.dragged || this.state.zoom <= 1) return;
+    const { clientX, clientY } = event;
+    const deltaX = clientX - gesture.last.clientX;
+    const deltaY = clientY - gesture.last.clientY;
+    gesture.last = { clientX, clientY };
+    this.setState(({ panX, panY, zoom }) => ({
+      isDragging: true,
+      panX: panX + deltaX / zoom,
+      panY: panY + deltaY / zoom,
+    }));
   };
 
-  handleMouseUp = () => {
+  handlePointerUp = (event) => {
+    const gesture = this.gesture;
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    if (gesture.drawing) {
+      this.handlePointerMove(event);
+    } else if (!event.ctrlKey && !gesture.dragged && !hasDragged(gesture.start, event)) {
+      this.clearAnnotations();
+    }
+    this.endGesture();
+  };
+
+  handlePointerCancel = (event) => {
+    if (this.gesture?.pointerId === event.pointerId) this.endGesture();
+  };
+
+  endGesture() {
+    this.gesture = null;
     this.setState({ isDragging: false });
-  };
+  }
 
   handleWheel = (e) => {
     e.preventDefault();
+    if (this.gesture?.drawing) return;
     const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
-    this.setState({
-      zoom: Math.min(Math.max(this.state.zoom * zoomFactor, 1), 2.5),
-    });
+    const zoom = Math.min(Math.max(this.state.zoom * zoomFactor, 1), 2.5);
+    if (zoom === 1) this.resetZoom();
+    else this.setState({ zoom });
   };
 
   resetZoom() {
+    this.endGesture();
     this.setState({ zoom: 1, panX: 0, panY: 0 });
   }
 
   render() {
     const mapKey = `${this.state.mapName}${this.state.layer}`;
     const mapImage = mapOverviews[mapKey] || emptyMap;
+    const strokes = this.state.annotations[this.state.layer];
 
     const style = {
       backgroundImage: `url(${mapImage})`,
       transform: `scale(${this.state.zoom}) translate(${this.state.panX}px, ${this.state.panY}px)`,
       transformOrigin: "center",
-      cursor:
-        this.state.zoom > 1
-          ? this.state.isDragging
-            ? "grabbing"
-            : "grab"
-          : "default",
+      transition: this.state.isDragging ? "none" : undefined,
+      cursor: this.state.markerActive ? "crosshair" : this.state.isDragging ? "grabbing" : "grab",
     };
     const playerComponents = [];
     if (this.state.players && this.state.players.length > 0) {
@@ -268,12 +354,14 @@ class Map2d extends Component {
           className="map-container"
           id="map"
           style={style}
-          onMouseDown={this.handleMouseDown}
-          onMouseMove={this.handleMouseMove}
-          onMouseUp={this.handleMouseUp}
-          onMouseLeave={this.handleMouseUp}
+          onPointerDown={this.handlePointerDown}
+          onPointerMove={this.handlePointerMove}
+          onPointerUp={this.handlePointerUp}
+          onPointerCancel={this.handlePointerCancel}
+          onLostPointerCapture={this.handlePointerCancel}
           onWheel={this.handleWheel}
         >
+          <FireFootprints footprints={this.state.fireFootprints} />
           {this.state.grenadeTracers.length > 0 && (
             <svg className="grenade-tracers" viewBox="0 0 100 100" aria-hidden="true">
               {this.state.grenadeTracers.map((trace, i) => {
@@ -309,7 +397,16 @@ class Map2d extends Component {
           {nadeComponents}
           {shots}
           {nadeExplosions}
+          {this.state.grenadeTimers.map((timer) => <MapGrenadeTimer key={timer.id} timer={timer} />)}
           <MapBomb bomb={this.state.bomb} />
+          {strokes.length > 0 && (
+            <svg className="map-annotations" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              {strokes.map((path, i) => <path key={i} d={path} vectorEffect="non-scaling-stroke" />)}
+            </svg>
+          )}
+        </div>
+        <div className="map-annotation-hint">
+          {strokes.length ? "Click map or Esc to clear" : "Ctrl + drag to draw"}
         </div>
         <KillFeed messageBus={this.props.messageBus} />
         {this.state.hasLower && (

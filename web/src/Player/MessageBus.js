@@ -14,6 +14,14 @@ class MessageBus {
     if (msgtypes.length === 0) {
       this.listenersAll.push(callback)
     }
+    return () => {
+      msgtypes.forEach(msgtype => {
+        this.listeners[msgtype] = this.listeners[msgtype].filter(listener => listener !== callback)
+      })
+      if (msgtypes.length === 0) {
+        this.listenersAll = this.listenersAll.filter(listener => listener !== callback)
+      }
+    }
   }
 
   emit(message) {

@@ -32,25 +32,6 @@ type grenadeTracers struct {
 	nextLandedPathID uint32
 }
 
-func grenadeTeam(thrower *common.Player) string {
-	if thrower != nil {
-		switch thrower.Team {
-		case common.TeamTerrorists:
-			return "T"
-		case common.TeamCounterTerrorists:
-			return "CT"
-		}
-	}
-	return ""
-}
-
-func projectileTeam(g *common.GrenadeProjectile) string {
-	if side := grenadeTeam(g.Thrower); side != "" {
-		return side
-	}
-	return grenadeTeam(g.Owner)
-}
-
 func (t *grenadeTracers) record(g *common.GrenadeProjectile, pos r3.Vector, mapCS *MapCS, retainSample bool) grenadeFlight {
 	if g == nil || len(g.Trajectory) == 0 || t.landed[g.UniqueID()] || mapCS.Scale == 0 {
 		return grenadeFlight{}

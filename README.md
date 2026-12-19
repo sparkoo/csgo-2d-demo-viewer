@@ -22,6 +22,8 @@ Written in JavaScript using Preact.
 
 **Player** is using *parser webassembly* to parse the binary demo. It then stores received data from the parser into the memory and plays them.
 
+Hold **Ctrl** and left-drag on the map to draw freehand. Click the map without Ctrl or press **Esc** to clear the current floor's drawings. Dragging without Ctrl still pans when zoomed in.
+
 ### Protocol Buffers ( `protos/`)
 
 Custom message format to send demo data between parser and the *Player* application.

@@ -77,13 +77,6 @@
   background-color: var(--nade-color, transparent);
 }
 
-.fire.explode {
-  box-shadow: 0 0 1vh 1vh orangered;
-  transition: box-shadow 0.2s linear;
-  background: orangered;
-  opacity: .8;
-}
-
 .flash.explode {
   box-shadow: 0 0 1vh 2vh whitesmoke;
   transition: box-shadow 0.05s linear;
@@ -101,12 +94,21 @@
 .smoke.explode {
   transition: box-shadow 0.2s linear;
   background: darkgray;
-  opacity: .6;
+  opacity: calc(.6 * var(--smoke-opacity, 1));
   box-shadow: 0 0 1vh 1vh darkgray;
   width: 5%;
   height: 5%;
   margin-left: -2.5%;
   margin-top: -2.5%;
+}
+
+.smokeFootprint {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  fill: #ddd;
+  opacity: calc(.78 * var(--smoke-opacity, 1));
+  overflow: visible;
 }
 
 .decoy.explode {
@@ -124,26 +126,5 @@
 
   20% {
     box-shadow: none;
-  }
-}
-
-.fire.explode {
-  transition: box-shadow 0.2s linear;
-  background: darkorange;
-  opacity: .5;
-  width: .5%;
-  height: .5%;
-  margin-left: -.25%;
-  margin-top: -.25%;
-  animation: firing 1s linear infinite;
-}
-
-@keyframes firing {
-  0% {
-    box-shadow: 0 0 0.2vh 0.3vh darkorange;
-  }
-
-  50% {
-    box-shadow: 0 0 0.3vh 0.5vh darkorange;
   }
 }

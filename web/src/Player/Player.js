@@ -76,7 +76,6 @@ class Player {
             this.playRound(this.playingRoundI + msg.increment + 1);
             break;
           case MSG_PLAY_SPEED:
-            this.stop();
             this.interval = defaultInterval / msg.speed;
             this.play();
             break;
@@ -88,6 +87,29 @@ class Player {
         }
       }.bind(this)
     );
+  }
+
+  seek(progress) {
+    const ticks = this.rounds[this.playingRoundI]?.ticksList;
+    if (!ticks?.length || !Number.isFinite(progress)) return;
+    this.stop();
+
+    this.currentTickI = Math.max(0, Math.min(ticks.length - 1, Math.round(ticks.length * progress)));
+    const tickMessages = ticks[this.currentTickI];
+    if (!tickMessages.some((msg) => msg.msgtype === 1)) {
+      const hasGrenadeUpdate = tickMessages.some((msg) => msg.msgtype === MSG_GRENADE_STATE_UPDATE);
+      let snapshot;
+      let grenadeSnapshot;
+      for (let i = this.currentTickI - 1; i >= 0 && !snapshot; i--) {
+        snapshot = ticks[i].find((msg) => msg.msgtype === 1);
+        if (!snapshot && !grenadeSnapshot && !hasGrenadeUpdate) {
+          grenadeSnapshot = ticks[i].find((msg) => msg.msgtype === MSG_GRENADE_STATE_UPDATE);
+        }
+      }
+      if (snapshot) this.messageBus.emit(snapshot);
+      if (grenadeSnapshot) this.messageBus.emit(grenadeSnapshot);
+    }
+    this.playTick(tickMessages);
   }
 
   handleAddRound(roundMsg) {
@@ -105,16 +127,17 @@ class Player {
     this.loading = false;
   }
 
-  switchPlaying(playing) {
+  switchPlaying(playing, finished = false) {
     this.playing = playing;
     this.messageBus.emit({
       msgtype: MSG_PLAY_CHANGE,
       playing: playing,
+      finished,
     });
   }
 
-  stop() {
-    this.switchPlaying(false);
+  stop({ finished = false } = {}) {
+    this.switchPlaying(false, finished);
     clearInterval(this.player);
   }
 
@@ -126,7 +149,7 @@ class Player {
       function () {
         if (this.currentTickI >= round.ticksList.length) {
           if (this.playingRoundI + 1 >= this.rounds.length) {
-            this.stop();
+            this.stop({ finished: true });
           } else {
             this.playRound(this.playingRoundI + 2);
           }
@@ -153,34 +176,6 @@ class Player {
       msgtype: MSG_PLAY_ROUND_UPDATE,
       round: round,
     });
-  }
-
-  seek(progress) {
-    const ticks = this.rounds[this.playingRoundI]?.ticksList;
-    if (!ticks?.length || !Number.isFinite(progress)) return;
-    this.stop();
-
-    this.currentTickI = Math.max(0, Math.min(ticks.length - 1, Math.round(ticks.length * progress)));
-    const tickMessages = ticks[this.currentTickI];
-    if (!tickMessages.some((msg) => msg.msgtype === 1)) {
-      const hasGrenadeUpdate = tickMessages.some((msg) => msg.msgtype === MSG_GRENADE_STATE_UPDATE);
-      let snapshot;
-      let grenadeSnapshot;
-      for (let i = this.currentTickI - 1; i >= 0 && !snapshot; i--) {
-        snapshot = ticks[i].find((msg) => msg.msgtype === 1);
-        if (!snapshot && !grenadeSnapshot && !hasGrenadeUpdate) {
-          grenadeSnapshot = ticks[i].find((msg) => msg.msgtype === MSG_GRENADE_STATE_UPDATE);
-        }
-      }
-      if (!snapshot) {
-        for (let i = this.currentTickI + 1; i < ticks.length && !snapshot; i++) {
-          snapshot = ticks[i].find((msg) => msg.msgtype === 1);
-        }
-      }
-      if (snapshot) this.messageBus.emit(snapshot);
-      if (grenadeSnapshot) this.messageBus.emit(grenadeSnapshot);
-    }
-    this.playTick(tickMessages);
   }
 
   playTick(tickMessages) {

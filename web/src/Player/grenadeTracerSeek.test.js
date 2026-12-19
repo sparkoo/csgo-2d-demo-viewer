@@ -10,7 +10,7 @@ test("seeking pauses playback and restores the latest grenade-only snapshot", ()
   const full = { msgtype: 1 };
   const grenades = { msgtype: MSG_GRENADE_STATE_UPDATE };
   const empty = { msgtype: 0 };
-  const paused = { msgtype: MSG_PLAY_CHANGE, playing: false };
+  const paused = { msgtype: MSG_PLAY_CHANGE, playing: false, finished: false };
   player.rounds = [{ ticksList: [[full], [grenades], [empty]] }];
   player.playing = true;
   const emitted = [];
