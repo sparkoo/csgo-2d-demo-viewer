@@ -77,6 +77,19 @@ function fireReplayRound(fireStates, radius = 0.75) {
   return structuredClone(decodeMessage(message.serializeBinary())).round;
 }
 
+test("seeking before the first snapshot never emits a future state", () => {
+  const bus = new MessageBus();
+  const player = new Player(bus, new MessageBus());
+  const round = fireReplayRound([[], [20, 30]]);
+  round.ticksList.shift(); // Start on the empty frame before the fire ignites.
+  player.rounds = [round];
+  const emitted = [];
+  bus.listen([Message.MessageType.EMPTYTYPE, Message.MessageType.TICKSTATEUPDATE],
+    (msg) => emitted.push(msg.tick));
+  player.seek(0);
+  assert.deepEqual(emitted, [1]);
+});
+
 test("seek restores the recorded fire spread and extinguish on in-between frames", () => {
   const fireStates = [[20, 30], [20, 30, 24, 32], []];
   const bus = new MessageBus();

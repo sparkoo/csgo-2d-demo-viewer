@@ -101,7 +101,6 @@ class Player {
     if (!snapshotAt(target)) {
       let snapshot;
       for (let i = target - 1; i >= 0 && !snapshot; i--) snapshot = snapshotAt(i);
-      for (let i = target + 1; i < ticks.length && !snapshot; i++) snapshot = snapshotAt(i);
       if (snapshot) this.messageBus.emit(snapshot);
     }
     this.playTick(ticks[target]);
