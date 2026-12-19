@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MSG_PLAY_CHANGE, MSG_PLAY_ROUND_UPDATE } from "./constants.js";
-import ReplayAudio, { soundForMessage } from "./ReplayAudio.js";
+import { MSG_PLAY_CHANGE, MSG_PLAY_ROUND_UPDATE, MSG_PLAY_TOGGLE, MSG_PROGRESS_MOVE } from "./constants.js";
+import Player from "./Player.js";
+import MessageBus from "./MessageBus.js";
+import ReplayAudio, { soundForMessage, soundMessageTypes } from "./ReplayAudio.js";
 
 const grenade = (kind, action) => ({ msgtype: 14, grenadeevent: { kind, action } });
 
@@ -158,4 +160,31 @@ test("a browser without Web Audio can keep playing silently", async () => {
   const audio = new ReplayAudio(null);
   assert.equal(audio.available, false);
   assert.equal(await audio.setEnabled(true), false);
+});
+
+test("scrubbing previews a shot silently and resuming plays it once", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const bus = new MessageBus();
+  const loader = new MessageBus();
+  new Player(bus, loader);
+  const audio = new ReplayAudio(null);
+  audio.context = { state: "running", currentTime: 1 };
+  audio.enabled = true;
+  const cues = [];
+  audio.playCue = (cue) => cues.push(cue);
+  bus.listen([MSG_PLAY_CHANGE, ...soundMessageTypes], (msg) => audio.handleMessage(msg));
+  const shots = [];
+  bus.listen([9], (msg) => shots.push(msg.tick));
+
+  loader.emit({ msgtype: 6, round: { ticksList: [[{ msgtype: 1 }], [{ msgtype: 9, tick: 1 }]] } });
+  assert.deepEqual(cues, ["round"]);
+  bus.emit({ msgtype: MSG_PROGRESS_MOVE, progress: 0.5 });
+  t.mock.timers.tick(32);
+  assert.deepEqual(shots, [1]);
+  assert.deepEqual(cues, ["round"]);
+
+  bus.emit({ msgtype: MSG_PLAY_TOGGLE });
+  t.mock.timers.tick(32);
+  assert.deepEqual(shots, [1, 1]);
+  assert.deepEqual(cues, ["round", "shot"]);
 });

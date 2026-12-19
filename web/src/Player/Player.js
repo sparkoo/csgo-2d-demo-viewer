@@ -9,7 +9,7 @@ import {
   MSG_PLAY_SPEED,
   MSG_PLAY_TOGGLE,
   MSG_PROGRESS_MOVE,
-} from "./constants";
+} from "./constants.js";
 
 const defaultInterval = 16;
 
@@ -78,19 +78,30 @@ class Player {
             this.interval = defaultInterval / msg.speed;
             this.play();
             break;
-          case MSG_PROGRESS_MOVE: {
-            this.stop();
-            const ticks = this.rounds[this.playingRoundI]?.ticksList;
-            if (!ticks?.length || !Number.isFinite(msg.progress)) break;
-            this.currentTickI = Math.min(ticks.length - 1, Math.max(0, Math.round(ticks.length * msg.progress)));
-            this.playTick(ticks[this.currentTickI]);
+          case MSG_PROGRESS_MOVE:
+            this.seek(msg.progress);
             break;
-          }
           default:
             console.log("unknown message [Player.js]", msg);
         }
       }.bind(this)
     );
+  }
+
+  seek(progress) {
+    const ticks = this.rounds[this.playingRoundI]?.ticksList;
+    if (!ticks?.length || !Number.isFinite(progress)) return;
+    this.stop();
+    const target = Math.max(0, Math.min(ticks.length - 1, Math.round(ticks.length * progress)));
+    this.currentTickI = target;
+
+    const snapshotAt = (i) => ticks[i].find((msg) => msg.msgtype === 1);
+    if (!snapshotAt(target)) {
+      let snapshot;
+      for (let i = target - 1; i >= 0 && !snapshot; i--) snapshot = snapshotAt(i);
+      if (snapshot) this.messageBus.emit(snapshot);
+    }
+    this.playTick(ticks[target]);
   }
 
   handleAddRound(roundMsg) {

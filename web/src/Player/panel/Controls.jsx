@@ -13,6 +13,9 @@ class Controls extends Component {
     }
     this.messageBus = props.messageBus
     this.audio = new ReplayAudio();
+  }
+
+  componentDidMount() {
     this.unsubscribe = this.messageBus.listen([MSG_PLAY_CHANGE, ...soundMessageTypes], (msg) => {
       this.audio.handleMessage(msg);
       if (msg.msgtype === MSG_PLAY_CHANGE) this.setState({ playing: msg.playing });
