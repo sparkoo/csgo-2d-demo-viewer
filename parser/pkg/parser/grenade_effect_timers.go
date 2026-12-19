@@ -79,6 +79,8 @@ func (timers grenadeEffectTimers) appendSmokeFades(nades []*message.Grenade, mar
 		}
 		progress := float32(elapsed) / float32(smokeFadeDuration)
 		smoke := proto.CloneOf(effect.lastSmoke)
+		smoke.SmokeMask = nil // The active snapshot already defined this mask.
+		smoke.SmokeCellSize = 0
 		smoke.FadeProgress = progress
 		nades = append(nades, smoke)
 		if effect.team != "" && !slices.ContainsFunc(markers, func(marker *message.GrenadeEffectTimer) bool { return marker.Id == id }) {

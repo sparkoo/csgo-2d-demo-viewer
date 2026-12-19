@@ -20,6 +20,9 @@ message Message {
     PlayRequestType = 12;
     ErrorType = 13;
     GrenadeEventType = 14;
+    BombEventType = 16;
+    BombTickType = 17;
+    RoundWonType = 18; // Round holds the winner for the end-of-round cue.
   }
   MessageType msgType = 1;
   int32 tick = 2;
@@ -34,6 +37,7 @@ message Message {
   optional Demo demo = 11;
   optional Grenade grenadeEvent = 12;
   optional string message = 13;
+  optional Bomb bombEvent = 14;
 }
 
 message Player {
@@ -77,6 +81,7 @@ message TickState {
   repeated Grenade Nades = 2;
   Bomb Bomb = 3;
   repeated GrenadeEffectTimer EffectTimers = 5;
+  repeated FireFootprint FireFootprints = 6;
 }
 
 message Init {
@@ -99,6 +104,7 @@ message Frag {
   bool ThroughSmoke = 11;
   string AssisterName = 12;
   string AssisterTeam = 13;
+  bool IsKnifeKill = 14;
 }
 
 message Shot {
@@ -115,7 +121,25 @@ message Grenade {
   double y = 4;
   double z = 5;
   string action = 6;
+  // Round-local footprint ID. Only its first use includes the mask and cell size.
+  uint32 smokeMaskId = 7;
+  bytes smokeMask = 8; // 32 little-endian uint32 rows, top to bottom.
+  float smokeCellSize = 9; // Width of one cell, as a percentage of the radar size.
   float fadeProgress = 10; // Smoke fade after expiry, 0–1.
+  repeated SmokeCutout smokeCutouts = 11;
+}
+
+// Center and radius in the same cell coordinates as the smoke footprint.
+message SmokeCutout {
+  float x = 1;
+  float y = 2;
+  float radius = 3;
+}
+
+message FireFootprint {
+  int32 id = 1;
+  repeated float centers = 2; // Interleaved X/Y, in radar percentages.
+  float radius = 3; // Patch radius in radar percentages.
 }
 
 message GrenadeEffectTimer {

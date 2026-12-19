@@ -4,7 +4,7 @@ import { MSG_PLAY_CHANGE } from "./constants.js";
 import MessageBus from "./MessageBus.js";
 import Player from "./Player.js";
 
-test("seeking restores the nearest earlier map snapshot, or the first one at the start", () => {
+test("seeking restores the nearest earlier map snapshot, without showing future timers", () => {
   const bus = new MessageBus();
   const player = new Player(bus, new MessageBus());
   const empty = { msgtype: 0 };
@@ -17,7 +17,7 @@ test("seeking restores the nearest earlier map snapshot, or the first one at the
   player.seek(0);
   player.seek(1);
   assert.deepEqual(emitted, [
-    { msgtype: MSG_PLAY_CHANGE, playing: false }, first, empty,
-    { msgtype: MSG_PLAY_CHANGE, playing: false }, later, empty,
+    { msgtype: MSG_PLAY_CHANGE, playing: false, finished: false }, empty,
+    { msgtype: MSG_PLAY_CHANGE, playing: false, finished: false }, later, empty,
   ]);
 });

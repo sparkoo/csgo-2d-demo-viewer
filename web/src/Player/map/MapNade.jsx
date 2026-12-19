@@ -1,5 +1,6 @@
 import "./MapNade.css"
 import {Component} from "react";
+import SmokeFootprint from "./SmokeFootprint";
 
 class MapNade extends Component {
   componentDidMount() {
@@ -11,12 +12,16 @@ class MapNade extends Component {
   }
 
   render() {
-    const className = `mapNade ${this.props.nade.kind} ${this.props.nade.action}`
-    const style = {
-      left: `${this.props.nade.x}%`,
-      top: `${this.props.nade.y}%`,
-      "--smoke-opacity": 1 - (this.props.nade.fadeprogress ?? 0),
+    const { nade } = this.props;
+    if (nade.kind === "smoke" && nade.action === "explode" && nade.smokeFootprint?.path && nade.smokeFootprint.size > 0) {
+      return <SmokeFootprint nade={nade} />;
     }
+    const className = `mapNade ${nade.kind} ${nade.action}`
+    const style = {
+      left: `${nade.x}%`,
+      top: `${nade.y}%`,
+    }
+    if (nade.fadeprogress) style["--smoke-opacity"] = 1 - nade.fadeprogress;
     return (
         <div className={className} style={style}>
         </div>
