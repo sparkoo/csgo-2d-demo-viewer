@@ -13,8 +13,8 @@ class MapNade extends Component {
 
   render() {
     const { nade } = this.props;
-    if (nade.kind === "smoke" && nade.action === "explode") {
-      return nade.smokeFootprint?.path ? <SmokeFootprint nade={nade} /> : null;
+    if (nade.kind === "smoke" && nade.action === "explode" && nade.smokeFootprint?.path && nade.smokeFootprint.size > 0) {
+      return <SmokeFootprint nade={nade} />;
     }
     const className = `mapNade ${nade.kind} ${nade.action}`
     const style = {

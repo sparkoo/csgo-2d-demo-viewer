@@ -75,10 +75,8 @@ class Player {
             this.playRound(this.playingRoundI + msg.increment + 1);
             break;
           case MSG_PLAY_SPEED:
-            this.stop();
             this.interval = defaultInterval / msg.speed;
             this.play();
-            // console.log(this.interval)
             break;
           case MSG_PROGRESS_MOVE:
             this.seek(msg.progress);
@@ -101,7 +99,6 @@ class Player {
     if (!snapshotAt(target)) {
       let snapshot;
       for (let i = target - 1; i >= 0 && !snapshot; i--) snapshot = snapshotAt(i);
-      for (let i = target + 1; i < ticks.length && !snapshot; i++) snapshot = snapshotAt(i);
       if (snapshot) this.messageBus.emit(snapshot);
     }
     this.playTick(ticks[target]);
@@ -122,33 +119,33 @@ class Player {
     this.loading = false;
   }
 
-  switchPlaying(playing) {
+  switchPlaying(playing, finished = false) {
     this.playing = playing;
     this.messageBus.emit({
       msgtype: MSG_PLAY_CHANGE,
       playing: playing,
+      finished,
     });
   }
 
-  stop() {
-    this.switchPlaying(false);
+  stop({ finished = false } = {}) {
+    this.switchPlaying(false, finished);
     clearInterval(this.player);
   }
 
   play() {
     this.switchPlaying(true);
     let round = this.rounds[this.playingRoundI];
-    // handleScoreUpdate(round.TeamState)
-    // this.highlightActiveRound(this.playingRoundI)
     clearInterval(this.player);
     this.player = setInterval(
       function () {
         if (this.currentTickI >= round.ticksList.length) {
           if (this.playingRoundI + 1 >= this.rounds.length) {
-            this.stop();
+            this.stop({ finished: true });
           } else {
             this.playRound(this.playingRoundI + 2);
           }
+          return;
         }
         if (!this.playing) {
           clearInterval(this.player);
