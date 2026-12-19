@@ -16,14 +16,6 @@ import (
 	"go.uber.org/zap"
 )
 
-var zeroVector = r3.Vector{
-	X: 0,
-	Y: 0,
-	Z: 0,
-}
-
-const velocityDelta = 0.000001 //nolint:golint,unused // unused now
-
 type RoundTimer struct {
 	lastRoundStart time.Duration
 }
@@ -47,6 +39,7 @@ func Parse(demoFile io.Reader, handler func(msg *message.Message, state *dem.Gam
 func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *dem.GameState)) error {
 	parseTimer := time.Now()
 	gameStarted := false
+	firstRoundFrame := false
 	var mapCS MapCS
 
 	parser.RegisterNetMessageHandler(func(e *demsg.CSVCMsg_ServerInfo) {
@@ -154,6 +147,7 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 	bombH.registerEvents()
 
 	parser.RegisterEventHandler(func(e events.RoundFreezetimeEnd) {
+		firstRoundFrame = true
 		if readyForNewRound {
 			readyForNewRound = false
 			roundMessage = message.NewRound(parser.CurrentFrame())
@@ -223,7 +217,8 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 
 		bombH.tick()
 
-		if parser.CurrentFrame()%4 != 0 {
+		// Give seeks a baseline even when freeze time ends between samples.
+		if !firstRoundFrame && parser.CurrentFrame()%4 != 0 {
 			roundMessage.Add(&message.Message{
 				MsgType: message.Message_EmptyType,
 				Tick:    int32(parser.CurrentFrame()),
@@ -231,6 +226,7 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 			continue
 		}
 
+		firstRoundFrame = false
 		roundMessage.Add(createTickStateMessage(parser.GameState(), &mapCS, parser, bombH))
 	}
 }
@@ -300,13 +296,6 @@ func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parse
 				action = "explode"
 			}
 		}
-		// if g.WeaponInstance.Type == common.EqDecoy {
-		// TODO: fix decoy firing when not moving
-		// vel := g.Velocity()
-		// if vel.Distance(zeroVector) <= velocityDelta {
-		// 	action = "explode"
-		// }
-		// }
 		x, y := translatePosition(g.Position(), mapCS)
 		nades = append(nades, &message.Grenade{
 			Id:     int32(g.Entity.ID()),
@@ -318,21 +307,6 @@ func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parse
 		})
 	}
 
-	for _, inferno := range tick.Infernos() {
-		for _, fire := range inferno.Fires().Active().ConvexHull3D().Vertices {
-			x, y := translatePosition(fire, mapCS)
-			dist := int(fire.Distance(zeroVector) * 100_000)
-			nades = append(nades, &message.Grenade{
-				Id:     int32(inferno.Entity.ID() + dist),
-				Kind:   "fire",
-				X:      x,
-				Y:      y,
-				Z:      fire.Z,
-				Action: "explode",
-			})
-		}
-	}
-
 	sort.Slice(nades, func(i, j int) bool {
 		return nades[i].Id < nades[j].Id
 	})
@@ -341,9 +315,10 @@ func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parse
 		MsgType: message.Message_TickStateUpdate,
 		Tick:    int32(parser.CurrentFrame()),
 		TickState: &message.TickState{
-			Players: msgPlayers,
-			Nades:   nades,
-			Bomb:    bombH.message(mapCS),
+			Players:        msgPlayers,
+			Nades:          nades,
+			Bomb:           bombH.message(mapCS),
+			FireFootprints: fireFootprints(tick.Infernos(), mapCS),
 		},
 	}
 }

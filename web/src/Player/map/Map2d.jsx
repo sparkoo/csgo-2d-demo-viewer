@@ -1,5 +1,6 @@
 import { Component } from "react";
 import { MSG_PLAY_CHANGE } from "../constants";
+import FireFootprints from "./FireFootprints";
 import KillFeed from "./KillFeed";
 import "./Map.css";
 import MapBomb from "./MapBomb";
@@ -53,6 +54,7 @@ class Map2d extends Component {
       players: [],
       shots: [],
       nades: [],
+      fireFootprints: [],
       nadeExplosions: [],
       bomb: { x: -100, y: -100 },
       zoom: 1,
@@ -85,6 +87,7 @@ class Map2d extends Component {
       this.setState({
         players: message.tickstate.playersList,
         nades: message.tickstate.nadesList,
+        fireFootprints: message.tickstate.firefootprintsList ?? [],
         bomb: message.tickstate.bomb,
       });
     }
@@ -260,6 +263,7 @@ class Map2d extends Component {
           onMouseLeave={this.handleMouseUp}
           onWheel={this.handleWheel}
         >
+          <FireFootprints footprints={this.state.fireFootprints} />
           {playerComponents}
           {nadeComponents}
           {shots}
