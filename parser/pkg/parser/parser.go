@@ -5,6 +5,8 @@ import (
 	"csgo-2d-demo-player/pkg/message"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -59,12 +61,19 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 
 	bombH := newBombHandler(parser)
 	var smokes smokeFootprints
+	var tracers grenadeTracers
+	hadTracers := false
 	effectTimers := make(grenadeEffectTimers)
 	effectTimers.registerEvents(parser)
 
 	parser.RegisterEventHandler(func(ge events.GrenadeEventIf) {
 		if he, ok := ge.(events.HeExplode); ok && gameStarted {
 			smokes.recordBlast(he.Position, parser.CurrentTime(), parser.GameState().GrenadeProjectiles())
+		}
+		switch ge.(type) {
+		case events.FlashExplode, events.HeExplode, events.SmokeStart, events.DecoyStart:
+			e := ge.Base()
+			tracers.land(e.Projectile, e.Position, parser.CurrentTime(), &mapCS)
 		}
 		msg := handleGrenadeEvent(ge, &mapCS, NewRoundMessage(parser))
 		roundMessage.Add(msg)
@@ -73,6 +82,15 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 	parser.RegisterEventHandler(func(e events.InfernoStart) {
 		entity := e.Inferno.Entity
 		roundMessage.Add(grenadeEffect(NewRoundMessage(parser), &mapCS, entity.ID(), entity.Position(), "fire", "start"))
+	})
+
+	parser.RegisterEventHandler(func(e events.GrenadeProjectileBounce) {
+		tracers.impact(e.Projectile, e.Projectile.Position(), &mapCS)
+	})
+
+	parser.RegisterEventHandler(func(e events.GrenadeProjectileDestroy) {
+		// Molotovs and incendiaries lose their projectile when they ignite.
+		tracers.land(e.Projectile, e.Projectile.Position(), parser.CurrentTime(), &mapCS)
 	})
 
 	parser.RegisterEventHandler(func(e events.WeaponFire) {
@@ -174,6 +192,8 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 			readyForNewRound = false
 			roundMessage = message.NewRound(parser.CurrentFrame())
 			smokes = smokeFootprints{}
+			tracers = grenadeTracers{}
+			hadTracers = false
 			clear(effectTimers)
 			currentRoundTimer.lastRoundStart = parser.CurrentTime()
 			roundMessage.TeamState = message.CreateTeamUpdateMessage(parser.GameState())
@@ -248,16 +268,27 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 		}
 
 		// Give seeks a baseline even when freeze time ends between samples.
-		if !firstRoundFrame && parser.CurrentFrame()%4 != 0 {
-			roundMessage.Add(&message.Message{
-				MsgType: message.Message_EmptyType,
-				Tick:    int32(parser.CurrentFrame()),
-			})
-			continue
-		}
-
+		frame := parser.CurrentFrame()
+		tick := parser.GameState()
+		fullSample := firstRoundFrame || frame%4 == 0
 		firstRoundFrame = false
-		roundMessage.Add(createTickStateMessage(parser.GameState(), &mapCS, parser, bombH, &smokes, effectTimers))
+		now := parser.CurrentTime()
+		msg := &message.Message{MsgType: message.Message_EmptyType, Tick: int32(frame)}
+		if fullSample || hadTracers || len(tick.GrenadeProjectiles()) > 0 || len(tracers.recent) > 0 {
+			grenades := sampleGrenades(tick, &mapCS, &tracers, now, fullSample)
+			hasTracers := len(grenades.Tracers) > 0
+			if fullSample {
+				addFullTickState(tick, &mapCS, bombH, grenades, &smokes, effectTimers, now)
+				msg.MsgType = message.Message_TickStateUpdate
+				msg.TickState = grenades
+			} else if hasTracers || hadTracers {
+				// Also send the first frame without a trace so its overlay clears.
+				msg.MsgType = message.Message_GrenadeStateUpdate
+				msg.TickState = grenades
+			}
+			hadTracers = hasTracers
+		}
+		roundMessage.Add(msg)
 	}
 }
 
@@ -327,55 +358,73 @@ func NewRoundMessage(parser *dem.Parser) *message.Message {
 	}
 }
 
-func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parser, bombH *bombHandler, smokes *smokeFootprints, effectTimers grenadeEffectTimers) *message.Message {
-	msgPlayers := make([]*message.Player, 0)
-	for _, p := range tick.TeamTerrorists().Members() {
-		msgPlayers = append(msgPlayers, transformPlayer(p, mapCS))
-	}
-	for _, p := range tick.TeamCounterTerrorists().Members() {
-		msgPlayers = append(msgPlayers, transformPlayer(p, mapCS))
-	}
-	sort.Slice(msgPlayers, func(i, j int) bool {
-		return msgPlayers[i].PlayerId < msgPlayers[j].PlayerId
-	})
+func sampleGrenades(tick *dem.GameState, mapCS *MapCS, tracerState *grenadeTracers, now time.Duration, retainSample bool) *message.TickState {
+	var nades []*message.Grenade
+	var tracers []*message.GrenadeTracer
+	projectiles := tick.GrenadeProjectiles()
+	for _, id := range slices.Sorted(maps.Keys(projectiles)) {
+		g := projectiles[id]
+		pos := g.Position()
 
-	var timers []*message.GrenadeEffectTimer
-	now := parser.CurrentTime()
-	nades := make([]*message.Grenade, 0)
-	for _, g := range tick.GrenadeProjectiles() {
-		var action string
 		if g.WeaponInstance.Type == common.EqHE {
-			// HE for some reason keep on map longer. we want to remove them after they explode
+			// HE projectiles can outlive their explosion.
 			if exploded, ok := g.Entity.PropertyValue("m_nExplodeEffectIndex"); ok && exploded.UInt64() > 0 {
+				tracerState.land(g, pos, now, mapCS)
 				continue
 			}
 		}
 		if isActiveSmoke(g) {
-			action = "explode"
+			tracerState.land(g, pos, now, mapCS)
+			continue // Active smoke and its timer belong to the full snapshot.
+		}
+		side := projectileTeam(g)
+		if tracer := tracerState.inFlight(g, pos, side, mapCS, retainSample); tracer != nil {
+			tracers = append(tracers, tracer)
+		}
+		x, y := translatePosition(pos, mapCS)
+		nades = append(nades, &message.Grenade{
+			Id:   int32(g.Entity.ID()),
+			Kind: WeaponsEqType[g.WeaponInstance.Type],
+			X:    x,
+			Y:    y,
+			Z:    pos.Z,
+			Team: side,
+		})
+	}
+	return &message.TickState{Nades: nades, Tracers: tracerState.appendRecent(tracers, now)}
+}
+
+func addFullTickState(tick *dem.GameState, mapCS *MapCS, bombH *bombHandler, snapshot *message.TickState, smokes *smokeFootprints, effectTimers grenadeEffectTimers, now time.Duration) {
+	for _, p := range tick.TeamTerrorists().Members() {
+		snapshot.Players = append(snapshot.Players, transformPlayer(p, mapCS))
+	}
+	for _, p := range tick.TeamCounterTerrorists().Members() {
+		snapshot.Players = append(snapshot.Players, transformPlayer(p, mapCS))
+	}
+	sort.Slice(snapshot.Players, func(i, j int) bool {
+		return snapshot.Players[i].PlayerId < snapshot.Players[j].PlayerId
+	})
+	snapshot.Bomb = bombH.message(mapCS)
+
+	nades := snapshot.Nades
+	var timers []*message.GrenadeEffectTimer
+	for _, g := range tick.GrenadeProjectiles() {
+		if !isActiveSmoke(g) {
+			continue
 		}
 		x, y := translatePosition(g.Position(), mapCS)
-		nade := &message.Grenade{
-			Id:     int32(g.Entity.ID()),
-			Kind:   WeaponsEqType[g.WeaponInstance.Type],
-			X:      x,
-			Y:      y,
-			Z:      g.Position().Z,
-			Action: action,
+		nade := &message.Grenade{Id: int32(g.Entity.ID()), Kind: "smoke", X: x, Y: y, Z: g.Position().Z, Action: "explode"}
+		effect := effectTimers.start(g.UniqueID(), projectileTeam(g), now, defaultSmokeLifetime)
+		if effect.ended {
+			continue
 		}
-		if g.WeaponInstance.Type == common.EqSmoke && action == "explode" {
-			effect := effectTimers.start(g.UniqueID(), projectileTimerTeam(g), now, defaultSmokeLifetime)
-			if effect.ended {
-				continue
-			}
-			smokes.setFootprint(nade, g, mapCS, now)
-			effect.lastSmoke = nade
-			if timer := effect.sample(nade.Id, nade.X, nade.Y, now); timer != nil {
-				timers = append(timers, timer)
-			}
+		smokes.setFootprint(nade, g, mapCS, now)
+		effect.lastSmoke = nade
+		if timer := effect.sample(nade.Id, nade.X, nade.Y, now); timer != nil {
+			timers = append(timers, timer)
 		}
 		nades = append(nades, nade)
 	}
-
 	infernos := tick.Infernos()
 	footprints := fireFootprints(infernos, mapCS)
 	for _, footprint := range footprints {
@@ -392,17 +441,9 @@ func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parse
 		return nades[i].Id < nades[j].Id
 	})
 
-	return &message.Message{
-		MsgType: message.Message_TickStateUpdate,
-		Tick:    int32(parser.CurrentFrame()),
-		TickState: &message.TickState{
-			Players:        msgPlayers,
-			Nades:          nades,
-			Bomb:           bombH.message(mapCS),
-			FireFootprints: footprints,
-			EffectTimers:   timers,
-		},
-	}
+	snapshot.Nades = nades
+	snapshot.EffectTimers = timers
+	snapshot.FireFootprints = footprints
 }
 
 // adjustAmmoCount keeps non-magazine sentinel values out of the player state.

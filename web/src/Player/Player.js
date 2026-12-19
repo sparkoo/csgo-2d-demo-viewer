@@ -1,4 +1,5 @@
 import {
+  MSG_GRENADE_STATE_UPDATE,
   MSG_INIT_ROUNDS,
   MSG_PLAY,
   MSG_PLAY_CHANGE,
@@ -92,16 +93,23 @@ class Player {
     const ticks = this.rounds[this.playingRoundI]?.ticksList;
     if (!ticks?.length || !Number.isFinite(progress)) return;
     this.stop();
-    const target = Math.max(0, Math.min(ticks.length - 1, Math.round(ticks.length * progress)));
-    this.currentTickI = target;
 
-    const snapshotAt = (i) => ticks[i].find((msg) => msg.msgtype === 1);
-    if (!snapshotAt(target)) {
+    this.currentTickI = Math.max(0, Math.min(ticks.length - 1, Math.round(ticks.length * progress)));
+    const tickMessages = ticks[this.currentTickI];
+    if (!tickMessages.some((msg) => msg.msgtype === 1)) {
+      const hasGrenadeUpdate = tickMessages.some((msg) => msg.msgtype === MSG_GRENADE_STATE_UPDATE);
       let snapshot;
-      for (let i = target - 1; i >= 0 && !snapshot; i--) snapshot = snapshotAt(i);
+      let grenadeSnapshot;
+      for (let i = this.currentTickI - 1; i >= 0 && !snapshot; i--) {
+        snapshot = ticks[i].find((msg) => msg.msgtype === 1);
+        if (!snapshot && !grenadeSnapshot && !hasGrenadeUpdate) {
+          grenadeSnapshot = ticks[i].find((msg) => msg.msgtype === MSG_GRENADE_STATE_UPDATE);
+        }
+      }
       if (snapshot) this.messageBus.emit(snapshot);
+      if (grenadeSnapshot) this.messageBus.emit(grenadeSnapshot);
     }
-    this.playTick(ticks[target]);
+    this.playTick(tickMessages);
   }
 
   handleAddRound(roundMsg) {

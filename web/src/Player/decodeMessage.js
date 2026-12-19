@@ -1,3 +1,4 @@
+import { MSG_GRENADE_STATE_UPDATE } from "./constants.js";
 import "./protos/Message_pb.js";
 import { smokeGridWidth, smokeMaskPath } from "./map/smokeMask.js";
 import { fireCoverage } from "./map/fireCoverage.js";
@@ -7,8 +8,9 @@ export function decodeMessage(data) {
   const msg = globalThis.proto.Message.deserializeBinary(data).toObject();
   if (msg.msgtype === 6) {
     const ticks = [];
+    const landedPaths = new Map();
     const smokeFootprints = new Map();
-    // Grenades are sorted by ID after mask assignment, so a reference can precede its definition.
+    let activeSmokes = [];
     const fireShapes = new Map();
     let currentTick;
     let messages;
@@ -18,6 +20,17 @@ export function decodeMessage(data) {
         ticks.push(messages);
         currentTick = tick.tick;
       }
+      for (const tracer of tick.tickstate?.tracersList ?? []) {
+        const id = tracer.landedpathid;
+        if (!id) continue;
+        if (tracer.pointsList.length) {
+          landedPaths.set(id, [tracer.pointsList, tracer.impactsList]);
+        } else {
+          const path = landedPaths.get(id);
+          if (path) [tracer.pointsList, tracer.impactsList] = path;
+        }
+      }
+      // Grenades are sorted by ID after mask assignment, so a reference can precede its definition.
       for (const nade of tick.tickstate?.nadesList ?? []) {
         const id = nade.smokemaskid;
         if (!id) continue;
@@ -39,6 +52,16 @@ export function decodeMessage(data) {
           fireShapes.set(key, coverage);
         }
         fire.coverage = coverage;
+      }
+      // Partial updates replace moving grenades only. Keep the last full
+      // snapshot's smoke shapes and fades in sync with its countdowns.
+      if (tick.msgtype === 1 && tick.tickstate) {
+        activeSmokes = tick.tickstate.nadesList.filter((n) => n.kind === "smoke" && n.action === "explode");
+      } else if (tick.msgtype === MSG_GRENADE_STATE_UPDATE && tick.tickstate) {
+        const moving = tick.tickstate.nadesList;
+        for (const smoke of activeSmokes) {
+          if (!moving.some((n) => n.id === smoke.id)) moving.push(smoke);
+        }
       }
       messages.push(tick);
     }

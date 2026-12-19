@@ -109,7 +109,7 @@ func timerTeam(p *common.Player) string {
 	return ""
 }
 
-func projectileTimerTeam(g *common.GrenadeProjectile) string {
+func projectileTeam(g *common.GrenadeProjectile) string {
 	if g == nil {
 		return ""
 	}
@@ -126,7 +126,7 @@ func (timers grenadeEffectTimers) registerEvents(parser *dem.Parser) {
 		}
 		side := timerTeam(e.Thrower)
 		if side == "" {
-			side = projectileTimerTeam(e.Projectile)
+			side = projectileTeam(e.Projectile)
 		}
 		timers.start(e.Projectile.UniqueID(), side, parser.CurrentTime(), defaultSmokeLifetime)
 	})
@@ -140,7 +140,7 @@ func (timers grenadeEffectTimers) registerEvents(parser *dem.Parser) {
 		timers.finish(e.Projectile.UniqueID(), parser.CurrentTime())
 	})
 	parser.RegisterEventHandler(func(e events.InfernoStart) {
-		side := projectileTimerTeam(e.Projectile)
+		side := projectileTeam(e.Projectile)
 		if side == "" {
 			side = timerTeam(e.Inferno.Thrower())
 		}

@@ -80,11 +80,11 @@ func TestGrenadeEffectTimerHandlesUnknownThrower(t *testing.T) {
 	g := common.NewGrenadeProjectile(1)
 	g.Thrower = &common.Player{Team: common.TeamSpectators}
 	g.Owner = &common.Player{Team: common.TeamCounterTerrorists}
-	if side := projectileTimerTeam(g); side != "CT" {
+	if side := projectileTeam(g); side != "CT" {
 		t.Fatalf("expected the owner's team, got %q", side)
 	}
 	g.Thrower.Team = common.TeamTerrorists
-	if side := projectileTimerTeam(g); side != "T" {
+	if side := projectileTeam(g); side != "T" {
 		t.Fatalf("expected the thrower's team to take precedence, got %q", side)
 	}
 	timers := make(grenadeEffectTimers)

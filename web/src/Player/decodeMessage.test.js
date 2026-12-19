@@ -329,3 +329,113 @@ test("preserves team-colored smoke and fire timers in a map snapshot", () => {
   ]);
   assert.equal(snapshot.nadesList[0].fadeprogress, snapshot.effecttimersList[2].fadeprogress);
 });
+
+test("preserves team-colored grenade tracers on a grenade-only frame", () => {
+  const { Grenade, GrenadeTracer, TickState } = globalThis.proto;
+  const tracer = new GrenadeTracer();
+  const points = [0, 10, 32.5, 90, 60, 75];
+  tracer.setPointsList(points);
+  tracer.setTeam("CT");
+  tracer.setOpacity(0.5);
+  const grenade = new Grenade();
+  grenade.setKind("smoke");
+  grenade.setTeam("CT");
+  const snapshot = new TickState();
+  snapshot.addTracers(tracer);
+  snapshot.addNades(grenade);
+  const tick = new Message();
+  tick.setMsgtype(Message.MessageType.GRENADESTATEUPDATE);
+  tick.setTick(5);
+  tick.setTickstate(snapshot);
+  const round = new Round();
+  const fullTick = new Message();
+  fullTick.setMsgtype(Message.MessageType.TICKSTATEUPDATE);
+  fullTick.setTick(4);
+  fullTick.setTickstate(new TickState());
+  round.setTicksList([fullTick, tick]);
+  const message = new Message();
+  message.setMsgtype(6);
+  message.setRound(round);
+
+  const decoded = structuredClone(decodeMessage(message.serializeBinary()));
+  const grenadeTick = decoded.round.ticksList[1][0];
+  assert.equal(grenadeTick.msgtype, 15);
+  assert.equal(grenadeTick.tick, 5);
+  const state = grenadeTick.tickstate;
+  assert.deepEqual(state.playersList, []);
+  assert.deepEqual(state.tracersList, [
+    { pointsList: points, team: "CT", opacity: 0.5, landedpathid: 0, impactsList: [] },
+  ]);
+  assert.equal(state.nadesList[0].team, "CT");
+});
+
+test("shares landed paths across fade frames for direct seeking", () => {
+  const { GrenadeTracer, TickState } = globalThis.proto;
+  const round = new Round();
+  const firstPaths = [[0, 10, 25, 30], [40, 50, 60, 70]];
+  for (const [frame, opacity] of [[4, 1], [5, 0.5], [8, 0.25]]) {
+    const snapshot = new TickState();
+    for (const [i, path] of firstPaths.entries()) {
+      const tracer = new GrenadeTracer();
+      tracer.setLandedpathid(i + 1);
+      tracer.setOpacity(opacity);
+      if (frame === 4) {
+        tracer.setPointsList(path);
+        if (i === 0) tracer.setImpactsList([1]);
+      }
+      snapshot.addTracers(tracer);
+    }
+    const tick = new Message();
+    tick.setMsgtype(frame % 4 ? Message.MessageType.GRENADESTATEUPDATE : Message.MessageType.TICKSTATEUPDATE);
+    tick.setTick(frame);
+    tick.setTickstate(snapshot);
+    round.addTicks(tick);
+  }
+  const message = new Message();
+  message.setMsgtype(6);
+  message.setRound(round);
+
+  const decoded = structuredClone(decodeMessage(message.serializeBinary()));
+  const first = decoded.round.ticksList[0][0].tickstate.tracersList;
+  const last = decoded.round.ticksList[2][0].tickstate.tracersList;
+  for (const [i, trace] of last.entries()) {
+    assert.equal(trace.opacity, 0.25);
+    assert.deepEqual(trace.pointsList, firstPaths[i]);
+    assert.equal(trace.pointsList, first[i].pointsList, "fade frames share a single path array");
+    assert.deepEqual(trace.impactsList, i === 0 ? [1] : []);
+    assert.equal(trace.impactsList, first[i].impactsList, "seeking restores recorded impacts as well");
+  }
+});
+
+test("grenade-only frames keep fading smoke until the next full snapshot", () => {
+  const { Grenade, TickState } = globalThis.proto;
+  const smoke = new Grenade();
+  smoke.setId(42);
+  smoke.setKind("smoke");
+  smoke.setAction("explode");
+  smoke.setFadeprogress(0.5);
+  smoke.setSmokemaskid(1);
+  smoke.setSmokemask(new Uint8Array(128).fill(255));
+  smoke.setSmokecellsize(0.25);
+
+  const round = new Round();
+  for (const frame of [4, 5, 8, 9]) {
+    const tick = new Message();
+    const state = new TickState();
+    if (frame === 4) state.addNades(smoke);
+    tick.setTick(frame);
+    tick.setMsgtype(frame % 4 ? Message.MessageType.GRENADESTATEUPDATE : Message.MessageType.TICKSTATEUPDATE);
+    tick.setTickstate(state);
+    round.addTicks(tick);
+  }
+  const msg = new Message();
+  msg.setMsgtype(Message.MessageType.ROUNDTYPE);
+  msg.setRound(round);
+  const frames = decodeMessage(msg.serializeBinary()).round.ticksList;
+  const [full, partial, expired, later] = frames.map(([tick]) => tick.tickstate.nadesList);
+  assert.equal(partial[0], full[0]);
+  assert.ok(partial[0].smokeFootprint.path);
+  assert.equal(partial[0].fadeprogress, 0.5);
+  assert.deepEqual(expired, []);
+  assert.deepEqual(later, []);
+});

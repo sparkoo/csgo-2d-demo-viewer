@@ -20,6 +20,7 @@ message Message {
     PlayRequestType = 12;
     ErrorType = 13;
     GrenadeEventType = 14;
+    GrenadeStateUpdate = 15; // Airborne grenades and tracers between full snapshots.
     BombEventType = 16;
     BombTickType = 17;
     RoundWonType = 18; // Round holds the winner for the end-of-round cue.
@@ -80,6 +81,7 @@ message TickState {
   repeated Player Players = 1;
   repeated Grenade Nades = 2;
   Bomb Bomb = 3;
+  repeated GrenadeTracer Tracers = 4;
   repeated GrenadeEffectTimer EffectTimers = 5;
   repeated FireFootprint FireFootprints = 6;
 }
@@ -127,6 +129,7 @@ message Grenade {
   float smokeCellSize = 9; // Width of one cell, as a percentage of the radar size.
   float fadeProgress = 10; // Smoke fade after expiry, 0–1.
   repeated SmokeCutout smokeCutouts = 11;
+  string team = 12;
 }
 
 // Center and radius in the same cell coordinates as the smoke footprint.
@@ -149,6 +152,18 @@ message GrenadeEffectTimer {
   float y = 4;
   float remaining = 5; // Fraction of the effect lifetime remaining, 0–1.
   float fadeProgress = 6; // Smoke fade after expiry, 0–1.
+}
+
+message GrenadeTracer {
+  reserved 1 to 4; // Former start/end coordinates.
+  string team = 5;
+  float opacity = 6;
+  // Ordered x, y pairs as percentages of the map.
+  repeated float points = 7;
+  // Nonzero for landed trails. Only the first update for this round-local ID carries the path.
+  uint32 landedPathId = 8;
+  // Zero-based vertex indices of recorded impacts (one vertex per x, y pair).
+  repeated uint32 impacts = 9;
 }
 
 message Bomb {

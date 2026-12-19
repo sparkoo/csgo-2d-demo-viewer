@@ -1,6 +1,7 @@
 import { Component } from "react";
-import { MSG_PLAY_CHANGE, MSG_PLAY_ROUND_UPDATE } from "../constants";
+import { MSG_GRENADE_STATE_UPDATE, MSG_PLAY_CHANGE, MSG_PLAY_ROUND_UPDATE } from "../constants";
 import FireFootprints from "./FireFootprints";
+import { trailBands, trailImpactDots, trailOpacity } from "./grenadeTrail";
 import KillFeed from "./KillFeed";
 import "./Map.css";
 import MapBomb from "./MapBomb";
@@ -59,6 +60,7 @@ class Map2d extends Component {
       fireFootprints: [],
       nadeExplosions: [],
       grenadeTimers: [],
+      grenadeTracers: [],
       bomb: { x: -100, y: -100 },
       zoom: 1,
       panX: 0,
@@ -70,6 +72,9 @@ class Map2d extends Component {
 
     props.messageBus.listen([4], this.onMessage.bind(this));
     props.messageBus.listen([1], this.tickUpdate.bind(this));
+    props.messageBus.listen([MSG_GRENADE_STATE_UPDATE], ({ tickstate }) => {
+      this.setState({ nades: tickstate.nadesList, grenadeTracers: tickstate.tracersList });
+    });
     props.messageBus.listen([9], this.handleShot.bind(this));
     props.messageBus.listen(
       [MSG_PLAY_CHANGE],
@@ -81,7 +86,7 @@ class Map2d extends Component {
       }.bind(this),
     );
     props.messageBus.listen([14], this.handleNadeExplosion.bind(this));
-    props.messageBus.listen([MSG_PLAY_ROUND_UPDATE], () => this.setState({ grenadeTimers: [], nades: [], fireFootprints: [] }));
+    props.messageBus.listen([MSG_PLAY_ROUND_UPDATE], () => this.setState({ grenadeTracers: [], grenadeTimers: [], nades: [], fireFootprints: [] }));
   }
 
   componentDidMount() {
@@ -101,6 +106,7 @@ class Map2d extends Component {
       this.setState({
         players: message.tickstate.playersList,
         nades: message.tickstate.nadesList,
+        grenadeTracers: message.tickstate.tracersList ?? [],
         grenadeTimers: message.tickstate.effecttimersList ?? [],
         fireFootprints: message.tickstate.firefootprintsList ?? [],
         bomb: message.tickstate.bomb,
@@ -356,6 +362,37 @@ class Map2d extends Component {
           onWheel={this.handleWheel}
         >
           <FireFootprints footprints={this.state.fireFootprints} />
+          {this.state.grenadeTracers.length > 0 && (
+            <svg className="grenade-tracers" viewBox="0 0 100 100" aria-hidden="true">
+              {this.state.grenadeTracers.map((trace, i) => {
+                const points = trace.pointsList;
+                const bands = trailBands(points, trace.opacity);
+                if (!bands.length) return null;
+                return (
+                  <g key={i} className={`nade-team-${trace.team}`}>
+                    {bands.map((band, j) => (
+                      <polyline
+                        key={j}
+                        points={band.points}
+                        opacity={band.opacity}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
+                    <circle cx={points[0]} cy={points[1]} r="0.33" opacity={trailOpacity(0, trace.opacity)} />
+                    {trailImpactDots(points, trace.impactsList, trace.opacity).map((dot, j) => (
+                      <path
+                        key={`impact-${j}`}
+                        className="grenade-impact-dot"
+                        d={`M${dot.x} ${dot.y}h0`}
+                        opacity={dot.opacity}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
+                  </g>
+                );
+              })}
+            </svg>
+          )}
           {playerComponents}
           {nadeComponents}
           {shots}
