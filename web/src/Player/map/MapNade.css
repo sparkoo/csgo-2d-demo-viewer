@@ -65,6 +65,15 @@
   margin-top: -2.5%;
 }
 
+.smokeFootprint {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  fill: #ddd;
+  opacity: .78;
+  overflow: visible;
+}
+
 .decoy.explode {
   animation: decoyPop .5s linear infinite;
 }

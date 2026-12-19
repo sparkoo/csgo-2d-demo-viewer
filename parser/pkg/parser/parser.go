@@ -58,8 +58,12 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 	}
 
 	bombH := newBombHandler(parser)
+	var smokes smokeFootprints
 
 	parser.RegisterEventHandler(func(ge events.GrenadeEventIf) {
+		if he, ok := ge.(events.HeExplode); ok && gameStarted {
+			smokes.recordBlast(he.Position, parser.CurrentTime(), parser.GameState().GrenadeProjectiles())
+		}
 		msg := handleGrenadeEvent(ge, &mapCS, NewRoundMessage(parser))
 		roundMessage.Add(msg)
 	})
@@ -168,6 +172,7 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 		if readyForNewRound {
 			readyForNewRound = false
 			roundMessage = message.NewRound(parser.CurrentFrame())
+			smokes = smokeFootprints{}
 			currentRoundTimer.lastRoundStart = parser.CurrentTime()
 			roundMessage.TeamState = message.CreateTeamUpdateMessage(parser.GameState())
 			roundMessage.FreezetimeEndTick = int32(parser.CurrentFrame())
@@ -250,7 +255,7 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 		}
 
 		firstRoundFrame = false
-		roundMessage.Add(createTickStateMessage(parser.GameState(), &mapCS, parser, bombH))
+		roundMessage.Add(createTickStateMessage(parser.GameState(), &mapCS, parser, bombH, &smokes))
 	}
 }
 
@@ -320,7 +325,7 @@ func NewRoundMessage(parser *dem.Parser) *message.Message {
 	}
 }
 
-func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parser, bombH *bombHandler) *message.Message {
+func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parser, bombH *bombHandler, smokes *smokeFootprints) *message.Message {
 	msgPlayers := make([]*message.Player, 0)
 	for _, p := range tick.TeamTerrorists().Members() {
 		msgPlayers = append(msgPlayers, transformPlayer(p, mapCS))
@@ -341,20 +346,22 @@ func createTickStateMessage(tick *dem.GameState, mapCS *MapCS, parser *dem.Parse
 				continue
 			}
 		}
-		if g.WeaponInstance.Type == common.EqSmoke {
-			if exploded, ok := g.Entity.PropertyValue("m_bDidSmokeEffect"); ok && exploded.BoolVal() {
-				action = "explode"
-			}
+		if isActiveSmoke(g) {
+			action = "explode"
 		}
 		x, y := translatePosition(g.Position(), mapCS)
-		nades = append(nades, &message.Grenade{
+		nade := &message.Grenade{
 			Id:     int32(g.Entity.ID()),
 			Kind:   WeaponsEqType[g.WeaponInstance.Type],
 			X:      x,
 			Y:      y,
 			Z:      g.Position().Z,
 			Action: action,
-		})
+		}
+		if g.WeaponInstance.Type == common.EqSmoke && action == "explode" {
+			smokes.setFootprint(nade, g, mapCS, parser.CurrentTime())
+		}
+		nades = append(nades, nade)
 	}
 
 	sort.Slice(nades, func(i, j int) bool {
