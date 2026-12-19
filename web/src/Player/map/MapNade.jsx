@@ -21,6 +21,7 @@ class MapNade extends Component {
       left: `${nade.x}%`,
       top: `${nade.y}%`,
     }
+    if (nade.fadeprogress) style["--smoke-opacity"] = 1 - nade.fadeprogress;
     return (
         <div className={className} style={style}>
         </div>

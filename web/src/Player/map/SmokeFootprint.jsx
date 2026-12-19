@@ -12,7 +12,7 @@ export default function SmokeFootprint({ nade }) {
   const cutouts = nade.smokecutoutsList ?? [];
   return (
     <svg className="smokeFootprint" viewBox={`0 0 ${smokeGridWidth} ${smokeGridWidth}`}
-      style={{ left: `${nade.x}%`, top: `${nade.y}%`, width: `${size}%` }}
+      style={{ left: `${nade.x}%`, top: `${nade.y}%`, width: `${size}%`, "--smoke-opacity": 1 - (nade.fadeprogress ?? 0) }}
       aria-hidden="true">
       <defs>
         <filter id={filterId} filterUnits="userSpaceOnUse" x={-filterInset} y={-filterInset}

@@ -80,6 +80,7 @@ message TickState {
   repeated Player Players = 1;
   repeated Grenade Nades = 2;
   Bomb Bomb = 3;
+  repeated GrenadeEffectTimer EffectTimers = 5;
   repeated FireFootprint FireFootprints = 6;
 }
 
@@ -124,6 +125,7 @@ message Grenade {
   uint32 smokeMaskId = 7;
   bytes smokeMask = 8; // 32 little-endian uint32 rows, top to bottom.
   float smokeCellSize = 9; // Width of one cell, as a percentage of the radar size.
+  float fadeProgress = 10; // Smoke fade after expiry, 0–1.
   repeated SmokeCutout smokeCutouts = 11;
 }
 
@@ -138,6 +140,15 @@ message FireFootprint {
   int32 id = 1;
   repeated float centers = 2; // Interleaved X/Y, in radar percentages.
   float radius = 3; // Patch radius in radar percentages.
+}
+
+message GrenadeEffectTimer {
+  int32 id = 1;
+  string team = 2;
+  float x = 3;
+  float y = 4;
+  float remaining = 5; // Fraction of the effect lifetime remaining, 0–1.
+  float fadeProgress = 6; // Smoke fade after expiry, 0–1.
 }
 
 message Bomb {
