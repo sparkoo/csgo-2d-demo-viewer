@@ -9,3 +9,6 @@ export const MSG_PLAY_CHANGE = 107;
 export const MSG_PROGRESS_MOVE = 108;
 export const MSG_TEAMSTATE_UPDATE = 109;
 export const MSG_GRENADE_STATE_UPDATE = 15;
+export const MSG_TIME_UPDATE = 8;
+export const CLOCK_PHASE_ROUND = 1;
+export const CLOCK_PHASE_BOMB = 2;

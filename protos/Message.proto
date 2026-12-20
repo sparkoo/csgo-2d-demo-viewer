@@ -199,6 +199,7 @@ message Round {
   TeamUpdate TeamState = 7;
   string Winner = 8;
   RoundEndReason EndReason = 9;
+  string RoundTimeAtPlant = 10;
 }
 
 message Progress {
@@ -207,8 +208,14 @@ message Progress {
 }
 
 message RoundTime {
+  enum Phase {
+    Elapsed = 0;
+    RoundCountdown = 1;
+    BombCountdown = 2;
+  }
   string RoundTime = 1;
   int32 FreezeTime = 2;
+  Phase phase = 3;
 }
 
 message Demo {

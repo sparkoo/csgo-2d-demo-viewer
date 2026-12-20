@@ -11,10 +11,12 @@ import (
 )
 
 type bombHandler struct {
-	parser    *dem.Parser
-	position  r3.Vector
-	state     message.Bomb_BombState
-	countdown bombCountdown
+	parser       *dem.Parser
+	position     r3.Vector
+	state        message.Bomb_BombState
+	countdown    bombCountdown
+	plantPending bool
+	timing       bombTiming
 }
 
 const (
@@ -27,6 +29,11 @@ var bombWarningTimes = [...]time.Duration{
 	5 * time.Second, 4500 * time.Millisecond, 4 * time.Second, 3500 * time.Millisecond,
 	3 * time.Second, 2500 * time.Millisecond, 2 * time.Second, 1500 * time.Millisecond,
 	time.Second, 500 * time.Millisecond,
+}
+
+type bombTiming struct {
+	plantedAt time.Duration
+	fuse      time.Duration // Recorded fuse only, not the audio fallback.
 }
 
 type bombCountdown struct {
@@ -48,6 +55,7 @@ func (c *bombCountdown) beepDue(now time.Duration) bool {
 
 func (b *bombHandler) stopCountdown() {
 	b.countdown = bombCountdown{}
+	b.plantPending = false
 }
 
 func newBombHandler(parser *dem.Parser) *bombHandler {
@@ -71,11 +79,9 @@ func (b *bombHandler) registerEvents(onBombEvent func()) {
 			b.state = message.Bomb_Zero
 		case events.BombPlanted:
 			b.state = message.Bomb_Planted
-			fuse, err := b.parser.GameState().Rules().BombTime()
-			if err != nil || fuse <= 0 {
-				fuse = defaultBombTime
-			}
-			b.countdown = bombCountdown{deadline: b.parser.CurrentTime() + fuse}
+			// The entity isn't available in GameState until the plant frame has finished parsing.
+			b.timing = bombTiming{plantedAt: b.parser.CurrentTime()}
+			b.plantPending = true
 			onBombEvent()
 		case events.BombDefuseStart:
 			b.state = message.Bomb_Defusing
@@ -97,6 +103,16 @@ func (b *bombHandler) registerEvents(onBombEvent func()) {
 }
 
 func (b *bombHandler) tick() {
+	if b.plantPending {
+		b.plantPending = false
+		b.timing.fuse = recordedBombFuse(b.parser.GameState())
+		fuse := b.timing.fuse
+		if fuse <= 0 {
+			fuse = defaultBombTime
+		}
+		b.countdown = bombCountdown{deadline: b.timing.plantedAt + fuse}
+	}
+
 	// Bomb movement after planting can signal a round reset without a bomb event.
 	bombPos := b.parser.GameState().Bomb().Position()
 	bombPos.Z = 0
@@ -110,6 +126,26 @@ func (b *bombHandler) tick() {
 	}
 
 	b.position = b.parser.GameState().Bomb().Position()
+}
+
+func recordedBombFuse(gs *dem.GameState) time.Duration {
+	for _, entity := range gs.Entities() {
+		if entity.ServerClass().Name() != "CPlantedC4" || !entity.InPVS() {
+			continue
+		}
+		ticking, _ := entity.PropertyValue("m_bBombTicking")
+		if ticking.Any != true {
+			continue
+		}
+		length, _ := entity.PropertyValue("m_flTimerLength")
+		if seconds, ok := length.Any.(float32); ok {
+			if fuse := time.Duration(float64(seconds) * float64(time.Second)); fuse > 0 {
+				return fuse
+			}
+		}
+	}
+	fuse, _ := gs.Rules().BombTime()
+	return max(0, fuse)
 }
 
 func (b *bombHandler) message(mapCS *MapCS) *message.Bomb {

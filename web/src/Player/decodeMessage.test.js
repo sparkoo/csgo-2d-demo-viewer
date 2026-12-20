@@ -3,7 +3,7 @@ import test from "node:test";
 import { decodeMessage } from "./decodeMessage.js";
 import MessageBus from "./MessageBus.js";
 import Player from "./Player.js";
-import { MSG_PROGRESS_MOVE } from "./constants.js";
+import { CLOCK_PHASE_BOMB, CLOCK_PHASE_ROUND, MSG_PLAY_ROUND_UPDATE, MSG_PROGRESS_MOVE, MSG_TIME_UPDATE } from "./constants.js";
 
 const { Message, Round, Init } = globalThis.proto;
 
@@ -34,6 +34,57 @@ test("groups round messages in order and retains the final tick", () => {
 test("handles empty rounds and rounds containing only one tick", () => {
   assert.deepEqual(decodeMessage(roundPayload([])).round.ticksList, []);
   assert.equal(decodeMessage(roundPayload([12])).round.ticksList[0][0].tick, 12);
+});
+
+test("preserves the clock at the plant and restores the active countdown across seeks", () => {
+  const round = new Round();
+  round.setRoundtimeatplant("1:04");
+  const { RoundTime } = globalThis.proto;
+  const frames = [
+    [100, CLOCK_PHASE_ROUND, "1:34"],
+    [101],
+    [102],
+    [102, CLOCK_PHASE_BOMB, "0:27"],
+    [103],
+    [104, CLOCK_PHASE_BOMB, "0:01.0 - Defused"],
+  ];
+  for (const [frame, phase, text] of frames) {
+    const tick = new Message();
+    tick.setTick(frame);
+    if (text) {
+      const time = new RoundTime();
+      time.setPhase(phase);
+      time.setRoundtime(text);
+      tick.setMsgtype(MSG_TIME_UPDATE);
+      tick.setRoundtime(time);
+    }
+    round.addTicks(tick);
+  }
+  const message = new Message();
+  message.setMsgtype(Message.MessageType.ROUNDTYPE);
+  message.setRound(round);
+  const decoded = structuredClone(decodeMessage(message.serializeBinary())).round;
+  assert.equal(decoded.bombPlantProgress, 2 / 5);
+  assert.equal(decodeMessage(roundPayload([0, 1])).round.bombPlantProgress, undefined);
+
+  const bus = new MessageBus();
+  const player = new Player(bus, new MessageBus());
+  player.rounds = [decoded, decodeMessage(roundPayload([0])).round];
+  const frozen = [];
+  bus.listen([MSG_PLAY_ROUND_UPDATE], ({ roundTimeAtPlant }) => frozen.push(roundTimeAtPlant));
+  player.playRound(1);
+  const displayed = [];
+  bus.listen([MSG_TIME_UPDATE], ({ roundtime }) => displayed.push([roundtime.phase, roundtime.roundtime]));
+  for (const progress of [1, 3 / 5, 1 / 5, 2 / 5]) {
+    bus.emit({ msgtype: MSG_PROGRESS_MOVE, progress });
+  }
+  assert.deepEqual(displayed, [
+    [CLOCK_PHASE_BOMB, "0:01.0 - Defused"], [CLOCK_PHASE_BOMB, "0:27"],
+    [CLOCK_PHASE_ROUND, "1:34"], [CLOCK_PHASE_BOMB, "0:27"],
+  ]);
+  player.playRound(2);
+  player.stop();
+  assert.deepEqual(frozen, ["1:04", ""]);
 });
 
 test("preserves initialization and completion messages", () => {

@@ -10,6 +10,7 @@ import {
   MSG_PLAY_SPEED,
   MSG_PLAY_TOGGLE,
   MSG_PROGRESS_MOVE,
+  MSG_TIME_UPDATE,
 } from "./constants.js";
 
 const defaultInterval = 16;
@@ -96,6 +97,14 @@ class Player {
 
     this.currentTickI = Math.max(0, Math.min(ticks.length - 1, Math.round(ticks.length * progress)));
     const tickMessages = ticks[this.currentTickI];
+    if (!tickMessages.some((msg) => msg.msgtype === MSG_TIME_UPDATE)) {
+      for (let i = this.currentTickI - 1; i >= 0; i--) {
+        const clock = ticks[i].findLast((msg) => msg.msgtype === MSG_TIME_UPDATE);
+        if (!clock) continue;
+        this.messageBus.emit(clock);
+        break;
+      }
+    }
     if (!tickMessages.some((msg) => msg.msgtype === 1)) {
       const hasGrenadeUpdate = tickMessages.some((msg) => msg.msgtype === MSG_GRENADE_STATE_UPDATE);
       let snapshot;
@@ -171,13 +180,6 @@ class Player {
     );
   }
 
-  highlightActiveRound(round) {
-    this.messageBus.emit({
-      msgtype: MSG_PLAY_ROUND_UPDATE,
-      round: round,
-    });
-  }
-
   playTick(tickMessages) {
     tickMessages.forEach((msg) => this.messageBus.emit(msg));
   }
@@ -195,7 +197,14 @@ class Player {
     this.playingRoundI = roundI;
     this.currentTickI = 0;
     this.play();
-    this.highlightActiveRound(round);
+    const { ticksList, bombPlantProgress, roundtimeatplant } = this.rounds[this.playingRoundI];
+    this.messageBus.emit({
+      msgtype: MSG_PLAY_ROUND_UPDATE,
+      round,
+      bombPlantProgress,
+      roundTimeAtPlant: roundtimeatplant,
+      clock: ticksList[0]?.findLast((msg) => msg.msgtype === MSG_TIME_UPDATE)?.roundtime,
+    });
     this.emitPlayRoundEvent();
   }
 
