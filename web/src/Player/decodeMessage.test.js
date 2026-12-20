@@ -100,6 +100,19 @@ test("preserves initialization and completion messages", () => {
   assert.deepEqual(decodeMessage(end.serializeBinary()), end.toObject());
 });
 
+test("exposes floor elevation only when the map metadata provides it", () => {
+  const init = new Init();
+  init.setMapname("de_nuke");
+  const message = new Message();
+  message.setMsgtype(Message.MessageType.INITTYPE);
+  message.setInit(init);
+  assert.equal(decodeMessage(message.serializeBinary()).init.lowerFloorMaxZ, undefined);
+  init.setLowerfloormaxz(-495);
+  assert.equal(decodeMessage(message.serializeBinary()).init.lowerFloorMaxZ, -495);
+  init.setLowerfloormaxz(0);
+  assert.equal(decodeMessage(message.serializeBinary()).init.lowerFloorMaxZ, 0);
+});
+
 test("preserves bomb events and round win cues on frames without a state snapshot", () => {
   const { Bomb } = globalThis.proto;
   const round = new Round();
@@ -344,22 +357,25 @@ test("a sorted grenade can reference a mask defined later in the same tick", () 
 test("preserves team-colored smoke and fire timers in a map snapshot", () => {
   const { Grenade, GrenadeEffectTimer, TickState } = globalThis.proto;
   const state = new TickState();
-  for (const [id, team, x, remaining] of [[1, "T", 25, 0.75], [2, "CT", 50, 0.25]]) {
+  for (const [id, team, x, z, remaining] of [[1, "T", 25, -400, 0.75], [2, "CT", 50, -640, 0.25]]) {
     const timer = new GrenadeEffectTimer();
     timer.setId(id);
     timer.setTeam(team);
     timer.setX(x);
     timer.setY(40);
+    timer.setZ(z);
     timer.setRemaining(remaining);
     state.addEffecttimers(timer);
   }
   const fadeRing = new GrenadeEffectTimer();
   fadeRing.setId(3);
+  fadeRing.setZ(-640);
   fadeRing.setFadeprogress(0.5);
   state.addEffecttimers(fadeRing);
   const smoke = new Grenade();
   smoke.setId(3);
   smoke.setKind("smoke");
+  smoke.setZ(-640);
   smoke.setFadeprogress(0.5);
   state.addNades(smoke);
   const tick = new Message();
@@ -374,11 +390,12 @@ test("preserves team-colored smoke and fire timers in a map snapshot", () => {
   const decoded = decodeMessage(message.serializeBinary());
   const snapshot = decoded.round.ticksList[0][0].tickstate;
   assert.deepEqual(snapshot.effecttimersList, [
-    { id: 1, team: "T", x: 25, y: 40, remaining: 0.75, fadeprogress: 0 },
-    { id: 2, team: "CT", x: 50, y: 40, remaining: 0.25, fadeprogress: 0 },
-    { id: 3, team: "", x: 0, y: 0, remaining: 0, fadeprogress: 0.5 },
+    { id: 1, team: "T", x: 25, y: 40, z: -400, remaining: 0.75, fadeprogress: 0 },
+    { id: 2, team: "CT", x: 50, y: 40, z: -640, remaining: 0.25, fadeprogress: 0 },
+    { id: 3, team: "", x: 0, y: 0, z: -640, remaining: 0, fadeprogress: 0.5 },
   ]);
   assert.equal(snapshot.nadesList[0].fadeprogress, snapshot.effecttimersList[2].fadeprogress);
+  assert.equal(snapshot.nadesList[0].z, snapshot.effecttimersList[2].z);
 });
 
 test("preserves team-colored grenade tracers on a grenade-only frame", () => {
@@ -415,7 +432,7 @@ test("preserves team-colored grenade tracers on a grenade-only frame", () => {
   const state = grenadeTick.tickstate;
   assert.deepEqual(state.playersList, []);
   assert.deepEqual(state.tracersList, [
-    { pointsList: points, team: "CT", opacity: 0.5, landedpathid: 0, impactsList: [] },
+    { pointsList: points, team: "CT", opacity: 0.5, landedpathid: 0, impactsList: [], elevationsList: [] },
   ]);
   assert.equal(state.nadesList[0].team, "CT");
 });
@@ -432,7 +449,10 @@ test("shares landed paths across fade frames for direct seeking", () => {
       tracer.setOpacity(opacity);
       if (frame === 4) {
         tracer.setPointsList(path);
-        if (i === 0) tracer.setImpactsList([1]);
+        if (i === 0) {
+          tracer.setImpactsList([1]);
+          tracer.setElevationsList([-400, -640]);
+        }
       }
       snapshot.addTracers(tracer);
     }
@@ -455,6 +475,8 @@ test("shares landed paths across fade frames for direct seeking", () => {
     assert.equal(trace.pointsList, first[i].pointsList, "fade frames share a single path array");
     assert.deepEqual(trace.impactsList, i === 0 ? [1] : []);
     assert.equal(trace.impactsList, first[i].impactsList, "seeking restores recorded impacts as well");
+    assert.deepEqual(trace.elevationsList, i === 0 ? [-400, -640] : []);
+    assert.equal(trace.elevationsList, first[i].elevationsList, "fade frames share elevations too");
   }
 });
 

@@ -12,6 +12,23 @@
   opacity: 1;
 }
 
+.player--departing {
+  opacity: 0;
+  pointer-events: none;
+  transition-property: left, top, background;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-floor .player {
+    transition: left 60ms linear, top 60ms linear, opacity 180ms linear, background 60ms linear;
+  }
+
+  @starting-style {
+    .map-floor .player {
+      opacity: 0;
+    }
+  }
+}
 
 .player.CT {
   box-shadow: 0 0 0 .1vh var(--CTColor);

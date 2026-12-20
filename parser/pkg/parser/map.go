@@ -9,9 +9,10 @@ import (
 // MapCS represents a CS:GO map. It contains information required to translate
 // in-game world coordinates to coordinates relative to (0, 0) on the provided map-overviews (radar images).
 type MapCS struct {
-	Name  string
-	PZero r2.Point
-	Scale float64
+	Name           string
+	PZero          r2.Point
+	Scale          float64
+	LowerFloorMaxZ *float32
 }
 
 // Translate translates in-game world-relative coordinates to (0, 0) relative coordinates.
@@ -38,6 +39,14 @@ func makeMap(name string, x, y, scale float64) MapCS {
 	return m
 }
 
+// Split altitudes come from verticalsections in the corresponding Valve overview.
+func makeSplitMap(name string, x, y, scale float64, lowerFloorMaxZ float32) MapCS {
+	m := makeMap(name, x, y, scale)
+	m.LowerFloorMaxZ = &lowerFloorMaxZ
+	MapNameToMap[name] = m
+	return m
+}
+
 // Pre-defined map translations.
 // see "steamapps/common/Counter-Strike Global Offensive/csgo/resource/overviews/*.txt"
 var (
@@ -49,10 +58,10 @@ var (
 	MapDeDust2    = makeMap("de_dust2", -2476, 3239, 4.4)
 	MapDeInferno  = makeMap("de_inferno", -2087, 3870, 4.9)
 	MapDeMirage   = makeMap("de_mirage", -3230, 1713, 5)
-	MapDeNuke     = makeMap("de_nuke", -3453, 2887, 7)
+	MapDeNuke     = makeSplitMap("de_nuke", -3453, 2887, 7, -495)
 	MapDeOverpass = makeMap("de_overpass", -4831, 1781, 5.2)
-	MapDeTrain    = makeMap("de_train", -2308, 2078, 4.082077)
-	MapDeVertigo  = makeMap("de_vertigo", -3168, 1762, 4)
+	MapDeTrain    = makeSplitMap("de_train", -2308, 2078, 4.082077, -50)
+	MapDeVertigo  = makeSplitMap("de_vertigo", -3168, 1762, 4, 11700)
 	MapCsAgency   = makeMap("cs_agency", -2947, 2492, 5)
 	MapCsOffice   = makeMap("cs_office", -1838, 1858, 4.1)
 )

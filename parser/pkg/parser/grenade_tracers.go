@@ -12,16 +12,18 @@ const grenadeTracerFade = 950 * time.Millisecond
 
 type grenadeFlight struct {
 	points         []float32
+	elevations     []float32
 	impacts        []uint32
 	trajectorySeen int
 }
 
 type grenadeLanding struct {
-	points  []float32
-	impacts []uint32
-	team    string
-	at      time.Duration
-	pathID  uint32
+	points     []float32
+	elevations []float32
+	impacts    []uint32
+	team       string
+	at         time.Duration
+	pathID     uint32
 }
 
 type grenadeTracers struct {
@@ -52,6 +54,7 @@ func (t *grenadeTracers) record(g *common.GrenadeProjectile, pos r3.Vector, mapC
 	if !retainSample {
 		// Limit capacity so append can't overwrite points shared by other snapshots.
 		flight.points = flight.points[:len(flight.points):len(flight.points)]
+		flight.elevations = flight.elevations[:len(flight.elevations):len(flight.elevations)]
 		flight.addPoint(pos, mapCS)
 	}
 	return flight
@@ -72,11 +75,17 @@ func (t *grenadeTracers) impact(g *common.GrenadeProjectile, pos r3.Vector, mapC
 
 func (f *grenadeFlight) addPoint(pos r3.Vector, mapCS *MapCS) {
 	x, y := translatePosition(pos, mapCS)
-	px, py := float32(x), float32(y)
+	px, py, pz := float32(x), float32(y), float32(pos.Z)
+	layered := mapCS.LowerFloorMaxZ != nil
 	if n := len(f.points); n >= 2 && f.points[n-2] == px && f.points[n-1] == py {
-		return
+		if !layered || f.elevations[len(f.elevations)-1] == pz {
+			return
+		}
 	}
 	f.points = append(f.points, px, py)
+	if layered {
+		f.elevations = append(f.elevations, pz)
+	}
 }
 
 func (t *grenadeTracers) land(g *common.GrenadeProjectile, pos r3.Vector, now time.Duration, mapCS *MapCS) {
@@ -93,11 +102,12 @@ func (t *grenadeTracers) land(g *common.GrenadeProjectile, pos r3.Vector, now ti
 	if len(flight.points) >= 4 {
 		t.nextLandedPathID++
 		t.recent = append(t.recent, grenadeLanding{
-			points:  flight.points,
-			impacts: flight.impacts,
-			team:    projectileTeam(g),
-			at:      now,
-			pathID:  t.nextLandedPathID,
+			points:     flight.points,
+			elevations: flight.elevations,
+			impacts:    flight.impacts,
+			team:       projectileTeam(g),
+			at:         now,
+			pathID:     t.nextLandedPathID,
 		})
 	}
 }
@@ -107,7 +117,7 @@ func (t *grenadeTracers) inFlight(g *common.GrenadeProjectile, pos r3.Vector, si
 	if len(flight.points) < 4 {
 		return nil
 	}
-	return &message.GrenadeTracer{Points: flight.points, Impacts: flight.impacts, Team: side, Opacity: 1}
+	return &message.GrenadeTracer{Points: flight.points, Elevations: flight.elevations, Impacts: flight.impacts, Team: side, Opacity: 1}
 }
 
 func (t *grenadeTracers) appendRecent(tracers []*message.GrenadeTracer, now time.Duration) []*message.GrenadeTracer {
@@ -119,12 +129,14 @@ func (t *grenadeTracers) appendRecent(tracers []*message.GrenadeTracer, now time
 		opacity := 1 - float32(now-landing.at)/float32(grenadeTracerFade)
 		tracers = append(tracers, &message.GrenadeTracer{
 			Points:       landing.points,
+			Elevations:   landing.elevations,
 			Impacts:      landing.impacts,
 			Team:         landing.team,
 			Opacity:      opacity,
 			LandedPathId: landing.pathID,
 		})
 		landing.points = nil
+		landing.elevations = nil
 		landing.impacts = nil
 	}
 	return tracers

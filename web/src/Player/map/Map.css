@@ -12,13 +12,45 @@
   position: relative;
   height: 100%;
   aspect-ratio: 1/1;
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
+  background: var(--map-image) center / contain no-repeat;
   margin: 0 auto;
   z-index: 0;
   transition: transform 0.2s ease;
   user-select: none;
+}
+
+.map-floor-stack {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.map-floor {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  container-type: size;
+  overflow: hidden;
+}
+
+.map-floor .map-container {
+  width: min(100cqw, calc(100cqh / var(--floor-overview-height, 1)));
+  height: auto;
+  margin: 0;
+  background: none;
+}
+
+.map-floor .map-container::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  background: var(--map-image) center / contain no-repeat;
+  /* Some radar textures have a faint line along their outer pixels. */
+  clip-path: inset(0.25%);
+  pointer-events: none;
 }
 
 .map-annotations {
@@ -115,26 +147,6 @@
 .zoom-reset:hover {
   background-color: rgba(50, 50, 50, 0.3);
   color: #fff;
-}
-
-.layer-toggle {
-  right: 100px;
-}
-
-.layer-toggle.lower-active {
-  background-color: rgba(20, 20, 20, 0.3);
-}
-
-.layer-icon {
-  font-size: 32px;
-  line-height: 1;
-}
-
-.layer-hint {
-  font-size: 13px;
-  color: #aaa;
-  margin-top: 2px;
-  line-height: 1;
 }
 
 .zoom-icon {
