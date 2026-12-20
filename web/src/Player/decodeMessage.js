@@ -1,4 +1,4 @@
-import { MSG_GRENADE_STATE_UPDATE } from "./constants.js";
+import { CLOCK_PHASE_BOMB, MSG_GRENADE_STATE_UPDATE } from "./constants.js";
 import "./protos/Message_pb.js";
 import { smokeGridWidth, smokeMaskPath } from "./map/smokeMask.js";
 import { fireCoverage } from "./map/fireCoverage.js";
@@ -14,11 +14,15 @@ export function decodeMessage(data) {
     const fireShapes = new Map();
     let currentTick;
     let messages;
+    let plantIndex;
     for (const tick of msg.round.ticksList) {
       if (!messages || tick.tick !== currentTick) {
         messages = [];
         ticks.push(messages);
         currentTick = tick.tick;
+      }
+      if (plantIndex === undefined && tick.roundtime?.phase === CLOCK_PHASE_BOMB) {
+        plantIndex = ticks.length - 1;
       }
       for (const tracer of tick.tickstate?.tracersList ?? []) {
         const id = tracer.landedpathid;
@@ -66,6 +70,7 @@ export function decodeMessage(data) {
       messages.push(tick);
     }
     msg.round.ticksList = ticks;
+    if (plantIndex !== undefined) msg.round.bombPlantProgress = plantIndex / ticks.length;
   }
   return msg;
 }

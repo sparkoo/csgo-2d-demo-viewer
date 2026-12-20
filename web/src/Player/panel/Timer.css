@@ -1,50 +1,80 @@
 .timer-container {
   position: relative;
+  min-height: 50px;
   background: linear-gradient(180deg, #1a1d21 0%, #0f1215 100%);
   border-radius: 8px;
   overflow: hidden;
   margin-bottom: 15px;
   cursor: pointer;
+  user-select: none;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   transition: box-shadow 0.2s ease;
-}
-
-.progress-container {
-  min-width: 100%;
 }
 
 .timer-container:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
+.timer-track,
 .timer-progress {
-  background: linear-gradient(90deg, var(--TColor) 0%, rgba(199, 162, 71, 0.8) 100%);
-  height: 100%;
   position: absolute;
-  top: 0;
-  left: 0;
-  opacity: 0.4;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--TColor) var(--plant-position), #d55b53 var(--plant-position));
+}
+
+.timer-track {
+  opacity: 0.18;
+}
+
+.timer-progress {
+  clip-path: inset(0 calc(100% - var(--playhead)) 0 0);
+  opacity: 0.28;
+}
+
+.timer-plant-divider {
+  position: absolute;
+  inset: 0 auto 0 var(--plant-position);
+  width: 2px;
+  pointer-events: none;
+  transform: translateX(-50%);
+  background: #17191c;
 }
 
 .timer-text {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0 calc(100% - var(--plant-position)) 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  pointer-events: none;
   font-size: 1.5rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--LightColor);
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
-  z-index: 2;
-  pointer-events: none;
   letter-spacing: 0.05em;
 }
 
-.timer-container .w3-container {
-  padding: 12px 20px;
-  min-height: 50px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
+.timer-text span {
+  padding-inline: 6px;
+  white-space: nowrap;
+  direction: ltr;
+}
+
+.timer-text .timer-text-with-status {
+  white-space: normal;
+  text-align: center;
+  line-height: 1;
+}
+
+.timer-text--frozen {
+  opacity: 0.55;
+}
+
+.timer-text--bomb {
+  inset: 0 0 0 var(--plant-position);
+  /* If the red section is too narrow for the label, overflow toward the bar's center. */
+  direction: rtl;
+  color: #ffd1cd;
 }

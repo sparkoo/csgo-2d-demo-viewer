@@ -1,89 +1,57 @@
-import {Component} from "react";
-import {MSG_PLAY, MSG_PLAY_ROUND_PROGRESS, MSG_PROGRESS_MOVE} from "../constants";
+import { Component } from "react";
+import {
+  CLOCK_PHASE_BOMB,
+  CLOCK_PHASE_ROUND,
+  MSG_PLAY,
+  MSG_PLAY_ROUND_PROGRESS,
+  MSG_PLAY_ROUND_UPDATE,
+  MSG_PROGRESS_MOVE,
+  MSG_TIME_UPDATE,
+} from "../constants";
 import "./Timer.css";
 
-class Timer extends Component {
+export default class Timer extends Component {
   constructor(props) {
     super(props);
-    this.state = {
-      time: "0:00",
-      progress: 0,
-    }
-    this.messageBus = props.messageBus
-    this.messageBus.listen([8], msg => {
-      this.setState(
-          {
-            time: msg.roundtime.roundtime,
-          }
-      )
-    })
-    this.messageBus.listen([MSG_PLAY_ROUND_PROGRESS], msg => {
-      this.setState(
-          {
-            progress: msg.progress,
-          }
-      )
-    })
-  }
-
-  mouseMove(e) {
-    if (e.buttons === 1) {
-      this.moveProgress(e)
-    }
-  }
-
-  mouseDown(e) {
-    this.moveProgress(e)
-  }
-
-  mouseUp(e) {
-    this.messageBus.emit({
-      msgtype: MSG_PLAY,
-    })
-  }
-
-  mouseLeave(e) {
-    if (e.buttons === 1) {
-      this.messageBus.emit({
-        msgtype: MSG_PLAY,
-      })
-    }
+    this.state = { clock: undefined, progress: 0, bombPlantProgress: undefined, roundTimeAtPlant: undefined };
+    this.messageBus = props.messageBus;
+    this.messageBus.listen([MSG_TIME_UPDATE], ({ roundtime }) => this.setState({ clock: roundtime }));
+    this.messageBus.listen([MSG_PLAY_ROUND_PROGRESS], ({ progress }) => this.setState({ progress }));
+    this.messageBus.listen([MSG_PLAY_ROUND_UPDATE], ({ clock, bombPlantProgress, roundTimeAtPlant }) => {
+      this.setState({ clock, bombPlantProgress, roundTimeAtPlant, progress: 0 });
+    });
   }
 
   moveProgress(e) {
-    const barRect = e.currentTarget.getBoundingClientRect()
-    const progressWidth = barRect.right - barRect.left
-    const x = e.nativeEvent.x - barRect.left
-    const progress = x / progressWidth
-
-    this.setState({
-      progress: progress,
-    })
-    this.messageBus.emit({
-      msgtype: MSG_PROGRESS_MOVE,
-      progress: progress,
-    })
+    const bar = e.currentTarget.getBoundingClientRect();
+    if (!bar.width) return;
+    const progress = Math.max(0, Math.min(1, (e.clientX - bar.left) / bar.width));
+    this.setState({ progress });
+    this.messageBus.emit({ msgtype: MSG_PROGRESS_MOVE, progress });
   }
 
   render() {
-    const progress = {
-      width: `${this.state.progress * 100}%`,
-      paddingLeft: '16px',
-      paddingRight: '16px'
-    }
+    const { clock, progress, bombPlantProgress, roundTimeAtPlant } = this.state;
+    const bomb = clock?.phase === CLOCK_PHASE_BOMB;
+    const text = clock?.roundtime || "—";
+    const clockLabel = bomb ? "Bomb clock" : clock?.phase === CLOCK_PHASE_ROUND ? "Round clock" : "Elapsed round time";
     return (
-        <div className="timer-container"
-             onMouseMove={this.mouseMove.bind(this)}
-             onMouseDown={this.mouseDown.bind(this)}
-             onMouseUp={this.mouseUp.bind(this)}
-             onMouseLeave={this.mouseLeave.bind(this)}>
-          <div className="w3-container progress-container">
-            <div className="timer-progress" style={progress}></div>
-            <div className="timer-text">{this.state.time}</div>
-          </div>
+      <div className="timer-container" title={clockLabel}
+        style={{ "--plant-position": `${(bombPlantProgress ?? 1) * 100}%`, "--playhead": `${progress * 100}%` }}
+        onMouseDown={(e) => { if (e.button === 0) this.moveProgress(e); }}
+        onMouseMove={(e) => { if (e.buttons === 1) this.moveProgress(e); }}
+        onMouseUp={(e) => { if (e.button === 0) this.messageBus.emit({ msgtype: MSG_PLAY }); }}
+        onMouseLeave={(e) => { if (e.buttons === 1) this.messageBus.emit({ msgtype: MSG_PLAY }); }}>
+        <div className="timer-track" aria-hidden="true" />
+        <div className="timer-progress" aria-hidden="true" />
+        {bombPlantProgress !== undefined && <div className="timer-plant-divider" aria-hidden="true" />}
+        {bomb && roundTimeAtPlant && (
+          <div className="timer-text timer-text--frozen"><span>{roundTimeAtPlant}</span></div>
+        )}
+        <div className={`timer-text${bomb ? " timer-text--bomb" : ""}`}>
+          <span className={bomb && text.includes(" - ") ? "timer-text-with-status" : undefined}>{text}</span>
         </div>
+      </div>
     );
   }
 }
-
-export default Timer

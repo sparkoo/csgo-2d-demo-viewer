@@ -17,9 +17,9 @@ import jspb from "google-protobuf";
 var goog = jspb;
 var global =
     (typeof globalThis !== 'undefined' && globalThis) ||
-    (typeof window !== 'undefined') && window ||
-    (typeof global !== 'undefined') && global ||
-    (typeof self !== 'undefined') && self ||
+    (typeof window !== 'undefined' && window) ||
+    (typeof global !== 'undefined' && global) ||
+    (typeof self !== 'undefined' && self) ||
     (function () { return this; }).call(null) ||
     Function('return this')();
 
@@ -40,6 +40,7 @@ goog.exportSymbol('proto.csgo.Progress', null, global);
 goog.exportSymbol('proto.csgo.Round', null, global);
 goog.exportSymbol('proto.csgo.Round.RoundEndReason', null, global);
 goog.exportSymbol('proto.csgo.RoundTime', null, global);
+goog.exportSymbol('proto.csgo.RoundTime.Phase', null, global);
 goog.exportSymbol('proto.csgo.Shot', null, global);
 goog.exportSymbol('proto.csgo.SmokeCutout', null, global);
 goog.exportSymbol('proto.csgo.TeamUpdate', null, global);
@@ -5454,7 +5455,8 @@ proto.csgo.Round.toObject = function(includeInstance, msg) {
     proto.csgo.Message.toObject, includeInstance),
     teamstate: (f = msg.getTeamstate()) && proto.csgo.TeamUpdate.toObject(includeInstance, f),
     winner: jspb.Message.getFieldWithDefault(msg, 8, ""),
-    endreason: jspb.Message.getFieldWithDefault(msg, 9, 0)
+    endreason: jspb.Message.getFieldWithDefault(msg, 9, 0),
+    roundtimeatplant: jspb.Message.getFieldWithDefault(msg, 10, "")
   };
 
   if (includeInstance) {
@@ -5528,6 +5530,10 @@ proto.csgo.Round.deserializeBinaryFromReader = function(msg, reader) {
     case 9:
       var value = /** @type {!proto.csgo.Round.RoundEndReason} */ (reader.readEnum());
       msg.setEndreason(value);
+      break;
+    case 10:
+      var value = /** @type {string} */ (reader.readString());
+      msg.setRoundtimeatplant(value);
       break;
     default:
       reader.skipField();
@@ -5620,6 +5626,13 @@ proto.csgo.Round.serializeBinaryToWriter = function(message, writer) {
   if (f !== 0.0) {
     writer.writeEnum(
       9,
+      f
+    );
+  }
+  f = message.getRoundtimeatplant();
+  if (f.length > 0) {
+    writer.writeString(
+      10,
       f
     );
   }
@@ -5839,6 +5852,24 @@ proto.csgo.Round.prototype.setEndreason = function(value) {
 };
 
 
+/**
+ * optional string RoundTimeAtPlant = 10;
+ * @return {string}
+ */
+proto.csgo.Round.prototype.getRoundtimeatplant = function() {
+  return /** @type {string} */ (jspb.Message.getFieldWithDefault(this, 10, ""));
+};
+
+
+/**
+ * @param {string} value
+ * @return {!proto.csgo.Round} returns this
+ */
+proto.csgo.Round.prototype.setRoundtimeatplant = function(value) {
+  return jspb.Message.setProto3StringField(this, 10, value);
+};
+
+
 
 
 
@@ -6032,7 +6063,8 @@ proto.csgo.RoundTime.prototype.toObject = function(opt_includeInstance) {
 proto.csgo.RoundTime.toObject = function(includeInstance, msg) {
   var f, obj = {
     roundtime: jspb.Message.getFieldWithDefault(msg, 1, ""),
-    freezetime: jspb.Message.getFieldWithDefault(msg, 2, 0)
+    freezetime: jspb.Message.getFieldWithDefault(msg, 2, 0),
+    phase: jspb.Message.getFieldWithDefault(msg, 3, 0)
   };
 
   if (includeInstance) {
@@ -6077,6 +6109,10 @@ proto.csgo.RoundTime.deserializeBinaryFromReader = function(msg, reader) {
       var value = /** @type {number} */ (reader.readInt32());
       msg.setFreezetime(value);
       break;
+    case 3:
+      var value = /** @type {!proto.csgo.RoundTime.Phase} */ (reader.readEnum());
+      msg.setPhase(value);
+      break;
     default:
       reader.skipField();
       break;
@@ -6120,8 +6156,24 @@ proto.csgo.RoundTime.serializeBinaryToWriter = function(message, writer) {
       f
     );
   }
+  f = message.getPhase();
+  if (f !== 0.0) {
+    writer.writeEnum(
+      3,
+      f
+    );
+  }
 };
 
+
+/**
+ * @enum {number}
+ */
+proto.csgo.RoundTime.Phase = {
+  ELAPSED: 0,
+  ROUNDCOUNTDOWN: 1,
+  BOMBCOUNTDOWN: 2
+};
 
 /**
  * optional string RoundTime = 1;
@@ -6156,6 +6208,24 @@ proto.csgo.RoundTime.prototype.getFreezetime = function() {
  */
 proto.csgo.RoundTime.prototype.setFreezetime = function(value) {
   return jspb.Message.setProto3IntField(this, 2, value);
+};
+
+
+/**
+ * optional Phase phase = 3;
+ * @return {!proto.csgo.RoundTime.Phase}
+ */
+proto.csgo.RoundTime.prototype.getPhase = function() {
+  return /** @type {!proto.csgo.RoundTime.Phase} */ (jspb.Message.getFieldWithDefault(this, 3, 0));
+};
+
+
+/**
+ * @param {!proto.csgo.RoundTime.Phase} value
+ * @return {!proto.csgo.RoundTime} returns this
+ */
+proto.csgo.RoundTime.prototype.setPhase = function(value) {
+  return jspb.Message.setProto3EnumField(this, 3, value);
 };
 
 

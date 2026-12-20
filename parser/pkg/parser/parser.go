@@ -3,7 +3,6 @@ package parser
 import (
 	"csgo-2d-demo-player/pkg/log"
 	"csgo-2d-demo-player/pkg/message"
-	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -17,10 +16,6 @@ import (
 	demsg "github.com/markus-wa/demoinfocs-golang/v6/pkg/demoinfocs/msg"
 	"go.uber.org/zap"
 )
-
-type RoundTimer struct {
-	lastRoundStart time.Duration
-}
 
 func Parse(demoFile io.Reader, handler func(msg *message.Message, state *dem.GameState)) error {
 	parser := dem.NewParser(demoFile)
@@ -54,12 +49,15 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 	}
 
 	readyForNewRound := false
+	finalRoundReady := false
 	roundMessage := message.NewRound(parser.CurrentFrame())
-	currentRoundTimer := RoundTimer{
-		lastRoundStart: parser.CurrentTime(),
-	}
-
+	clock := replayClock{roundStart: parser.CurrentTime()}
+	var roundEventLimit time.Duration
 	bombH := newBombHandler(parser)
+	clockChangeFrame := -1
+	updateClock := func(frame int) {
+		roundMessage.Add(clock.update(parser.CurrentTime(), bombH.timing, frame))
+	}
 	var smokes smokeFootprints
 	var tracers grenadeTracers
 	hadTracers := false
@@ -139,7 +137,7 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 	}
 
 	parser.RegisterEventHandler(func(e events.RoundEndOfficial) {
-		roundMessage.RoundTookSeconds = int32((parser.CurrentTime() - currentRoundTimer.lastRoundStart).Seconds())
+		roundMessage.RoundTookSeconds = int32((parser.CurrentTime() - clock.roundStart).Seconds())
 		roundMessage.RoundNo = int32(parser.GameState().TotalRoundsPlayed())
 		roundMessage.EndTick = int32(parser.CurrentFrame())
 		sendRound()
@@ -152,7 +150,7 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 		// this does not happen in the last round as everybody just freezes in the last frame.
 		// That's why we don't get proper RoundEndOfficial event
 		if e.NewGamePhase == common.GamePhaseGameEnded {
-			roundMessage.RoundTookSeconds = int32((parser.CurrentTime() - currentRoundTimer.lastRoundStart).Seconds())
+			roundMessage.RoundTookSeconds = int32((parser.CurrentTime() - clock.roundStart).Seconds())
 			roundMessage.RoundNo = int32(parser.GameState().TotalRoundsPlayed() + 1)
 			roundMessage.EndTick = int32(parser.CurrentFrame())
 		}
@@ -161,24 +159,37 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 	parser.RegisterEventHandler(func(e events.RoundEnd) {
 		roundMessage.Winner = team(e.Winner)
 		roundMessage.EndReason = convertRoundEndReason(e.Reason)
+		clock.stop(parser.CurrentTime())
 		bombH.stopCountdown()
 		if gameStarted {
 			roundMessage.Add(roundWinMessage(roundMessage.Winner, e.Reason, int32(parser.CurrentFrame())))
 		}
 		log.L().Debug("endround", zap.Int("reason", int(e.Reason)))
 
-		// send round message if this is the last round (EndTick set by GamePhaseChanged handler)
-		if roundMessage.EndTick > 0 && parser.CurrentFrame() == int(roundMessage.EndTick) {
-			sendRound()
-		}
+		// Finish parsing the frame before sending the last round: its bomb outcome
+		// can arrive on the same frame as the round end.
+		finalRoundReady = roundMessage.EndTick > 0 && parser.CurrentFrame() == int(roundMessage.EndTick)
 	})
 
 	parser.RegisterEventHandler(func(e events.RoundStart) {
 		readyForNewRound = true
+		roundEventLimit = time.Duration(e.TimeLimit) * time.Second
 		bombH.stopCountdown()
 	})
 
 	bombH.registerEvents(func() {
+		switch bombH.state {
+		case message.Bomb_Planted:
+			roundMessage.RoundTimeAtPlant = clock.roundReading(bombH.timing.plantedAt).text()
+			clock.bombState = bombH.state
+			clockChangeFrame = parser.CurrentFrame()
+		case message.Bomb_Defused, message.Bomb_Explode:
+			if clock.bombState == message.Bomb_Planted {
+				clock.bombState = bombH.state
+				clock.bombEndedAt = parser.CurrentTime()
+				clockChangeFrame = parser.CurrentFrame()
+			}
+		}
 		roundMessage.Add(&message.Message{
 			MsgType:   message.Message_BombEventType,
 			Tick:      int32(parser.CurrentFrame()),
@@ -188,14 +199,18 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 
 	parser.RegisterEventHandler(func(e events.RoundFreezetimeEnd) {
 		firstRoundFrame = true
-		if readyForNewRound {
+		if readyForNewRound || !gameStarted {
 			readyForNewRound = false
 			roundMessage = message.NewRound(parser.CurrentFrame())
 			smokes = smokeFootprints{}
 			tracers = grenadeTracers{}
 			hadTracers = false
 			clear(effectTimers)
-			currentRoundTimer.lastRoundStart = parser.CurrentTime()
+			limit, _ := parser.GameState().Rules().RoundTime()
+			if limit <= 0 {
+				limit = roundEventLimit
+			}
+			clock = replayClock{roundStart: parser.CurrentTime(), roundLimit: limit}
 			roundMessage.TeamState = message.CreateTeamUpdateMessage(parser.GameState())
 			roundMessage.FreezetimeEndTick = int32(parser.CurrentFrame())
 		}
@@ -215,9 +230,15 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 	})
 
 	for {
+		clockChangeFrame = -1
 		more, err := parser.ParseNextFrame()
 		if err != nil {
 			return err
+		}
+		if finalRoundReady {
+			updateClock(int(roundMessage.EndTick))
+			sendRound()
+			finalRoundReady = false
 		}
 		if !more {
 			log.L().Info("demo parsed", zap.Duration("took", time.Since(parseTimer)))
@@ -247,19 +268,13 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 		// 	}, parser.GameState())
 		// }
 
-		if parser.CurrentFrame()%16 == 0 {
-			roundTime := parser.CurrentTime() - currentRoundTimer.lastRoundStart
-			minutes := int(roundTime.Minutes())
-			roundMessage.Add(&message.Message{
-				MsgType: message.Message_TimeUpdateType,
-				Tick:    int32(parser.CurrentFrame()),
-				RoundTime: &message.RoundTime{
-					RoundTime: fmt.Sprintf("%d:%02d", minutes, int(roundTime.Seconds())-(60*minutes)),
-				},
-			})
-		}
-
 		bombH.tick()
+		clockFrame := parser.CurrentFrame()
+		if clockChangeFrame >= 0 {
+			// Use the event frame even though the fuse is read after parsing that frame.
+			clockFrame = clockChangeFrame
+		}
+		updateClock(clockFrame)
 		if bombH.countdown.beepDue(parser.CurrentTime()) {
 			roundMessage.Add(&message.Message{
 				MsgType: message.Message_BombTickType,

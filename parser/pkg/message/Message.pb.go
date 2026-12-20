@@ -231,6 +231,55 @@ func (Round_RoundEndReason) EnumDescriptor() ([]byte, []int) {
 	return file_Message_proto_rawDescGZIP(), []int{13, 0}
 }
 
+type RoundTime_Phase int32
+
+const (
+	RoundTime_Elapsed        RoundTime_Phase = 0
+	RoundTime_RoundCountdown RoundTime_Phase = 1
+	RoundTime_BombCountdown  RoundTime_Phase = 2
+)
+
+// Enum value maps for RoundTime_Phase.
+var (
+	RoundTime_Phase_name = map[int32]string{
+		0: "Elapsed",
+		1: "RoundCountdown",
+		2: "BombCountdown",
+	}
+	RoundTime_Phase_value = map[string]int32{
+		"Elapsed":        0,
+		"RoundCountdown": 1,
+		"BombCountdown":  2,
+	}
+)
+
+func (x RoundTime_Phase) Enum() *RoundTime_Phase {
+	p := new(RoundTime_Phase)
+	*p = x
+	return p
+}
+
+func (x RoundTime_Phase) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RoundTime_Phase) Descriptor() protoreflect.EnumDescriptor {
+	return file_Message_proto_enumTypes[3].Descriptor()
+}
+
+func (RoundTime_Phase) Type() protoreflect.EnumType {
+	return &file_Message_proto_enumTypes[3]
+}
+
+func (x RoundTime_Phase) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RoundTime_Phase.Descriptor instead.
+func (RoundTime_Phase) EnumDescriptor() ([]byte, []int) {
+	return file_Message_proto_rawDescGZIP(), []int{15, 0}
+}
+
 type Demo_DemoPlatformType int32
 
 const (
@@ -264,11 +313,11 @@ func (x Demo_DemoPlatformType) String() string {
 }
 
 func (Demo_DemoPlatformType) Descriptor() protoreflect.EnumDescriptor {
-	return file_Message_proto_enumTypes[3].Descriptor()
+	return file_Message_proto_enumTypes[4].Descriptor()
 }
 
 func (Demo_DemoPlatformType) Type() protoreflect.EnumType {
-	return &file_Message_proto_enumTypes[3]
+	return &file_Message_proto_enumTypes[4]
 }
 
 func (x Demo_DemoPlatformType) Number() protoreflect.EnumNumber {
@@ -1596,6 +1645,7 @@ type Round struct {
 	TeamState         *TeamUpdate            `protobuf:"bytes,7,opt,name=TeamState,proto3" json:"TeamState,omitempty"`
 	Winner            string                 `protobuf:"bytes,8,opt,name=Winner,proto3" json:"Winner,omitempty"`
 	EndReason         Round_RoundEndReason   `protobuf:"varint,9,opt,name=EndReason,proto3,enum=csgo.Round_RoundEndReason" json:"EndReason,omitempty"`
+	RoundTimeAtPlant  string                 `protobuf:"bytes,10,opt,name=RoundTimeAtPlant,proto3" json:"RoundTimeAtPlant,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1693,6 +1743,13 @@ func (x *Round) GetEndReason() Round_RoundEndReason {
 	return Round_StillInProgress
 }
 
+func (x *Round) GetRoundTimeAtPlant() string {
+	if x != nil {
+		return x.RoundTimeAtPlant
+	}
+	return ""
+}
+
 type Progress struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Progress      int32                  `protobuf:"varint,1,opt,name=Progress,proto3" json:"Progress,omitempty"`
@@ -1749,6 +1806,7 @@ type RoundTime struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RoundTime     string                 `protobuf:"bytes,1,opt,name=RoundTime,proto3" json:"RoundTime,omitempty"`
 	FreezeTime    int32                  `protobuf:"varint,2,opt,name=FreezeTime,proto3" json:"FreezeTime,omitempty"`
+	Phase         RoundTime_Phase        `protobuf:"varint,3,opt,name=phase,proto3,enum=csgo.RoundTime_Phase" json:"phase,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1795,6 +1853,13 @@ func (x *RoundTime) GetFreezeTime() int32 {
 		return x.FreezeTime
 	}
 	return 0
+}
+
+func (x *RoundTime) GetPhase() RoundTime_Phase {
+	if x != nil {
+		return x.Phase
+	}
+	return RoundTime_Elapsed
 }
 
 type Demo struct {
@@ -2039,7 +2104,7 @@ const file_Message_proto_rawDesc = "" +
 	"\aDefused\x10\x02\x12\v\n" +
 	"\aExplode\x10\x03\x12\f\n" +
 	"\bPlanting\x10\x04\x12\v\n" +
-	"\aPlanted\x10\x05\"\xd3\x03\n" +
+	"\aPlanted\x10\x05\"\xff\x03\n" +
 	"\x05Round\x12\x18\n" +
 	"\aRoundNo\x18\x01 \x01(\x05R\aRoundNo\x12*\n" +
 	"\x10RoundTookSeconds\x18\x02 \x01(\x05R\x10RoundTookSeconds\x12\x1c\n" +
@@ -2049,7 +2114,9 @@ const file_Message_proto_rawDesc = "" +
 	"\x05Ticks\x18\x06 \x03(\v2\r.csgo.MessageR\x05Ticks\x12.\n" +
 	"\tTeamState\x18\a \x01(\v2\x10.csgo.TeamUpdateR\tTeamState\x12\x16\n" +
 	"\x06Winner\x18\b \x01(\tR\x06Winner\x128\n" +
-	"\tEndReason\x18\t \x01(\x0e2\x1a.csgo.Round.RoundEndReasonR\tEndReason\"w\n" +
+	"\tEndReason\x18\t \x01(\x0e2\x1a.csgo.Round.RoundEndReasonR\tEndReason\x12*\n" +
+	"\x10RoundTimeAtPlant\x18\n" +
+	" \x01(\tR\x10RoundTimeAtPlant\"w\n" +
 	"\x0eRoundEndReason\x12\x13\n" +
 	"\x0fStillInProgress\x10\x00\x12\x10\n" +
 	"\fTargetBombed\x10\x01\x12\x0f\n" +
@@ -2059,12 +2126,17 @@ const file_Message_proto_rawDesc = "" +
 	"\vTargetSaved\x10\f\"@\n" +
 	"\bProgress\x12\x1a\n" +
 	"\bProgress\x18\x01 \x01(\x05R\bProgress\x12\x18\n" +
-	"\aMessage\x18\x02 \x01(\tR\aMessage\"I\n" +
+	"\aMessage\x18\x02 \x01(\tR\aMessage\"\xb3\x01\n" +
 	"\tRoundTime\x12\x1c\n" +
 	"\tRoundTime\x18\x01 \x01(\tR\tRoundTime\x12\x1e\n" +
 	"\n" +
 	"FreezeTime\x18\x02 \x01(\x05R\n" +
-	"FreezeTime\"\x90\x01\n" +
+	"FreezeTime\x12+\n" +
+	"\x05phase\x18\x03 \x01(\x0e2\x15.csgo.RoundTime.PhaseR\x05phase\";\n" +
+	"\x05Phase\x12\v\n" +
+	"\aElapsed\x10\x00\x12\x12\n" +
+	"\x0eRoundCountdown\x10\x01\x12\x11\n" +
+	"\rBombCountdown\x10\x02\"\x90\x01\n" +
 	"\x04Demo\x12\x18\n" +
 	"\aMatchId\x18\x01 \x01(\tR\aMatchId\x127\n" +
 	"\bPlatform\x18\x02 \x01(\x0e2\x1b.csgo.Demo.DemoPlatformTypeR\bPlatform\"5\n" +
@@ -2088,61 +2160,63 @@ func file_Message_proto_rawDescGZIP() []byte {
 	return file_Message_proto_rawDescData
 }
 
-var file_Message_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_Message_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_Message_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_Message_proto_goTypes = []any{
 	(Message_MessageType)(0),   // 0: csgo.Message.MessageType
 	(Bomb_BombState)(0),        // 1: csgo.Bomb.BombState
 	(Round_RoundEndReason)(0),  // 2: csgo.Round.RoundEndReason
-	(Demo_DemoPlatformType)(0), // 3: csgo.Demo.DemoPlatformType
-	(*Message)(nil),            // 4: csgo.Message
-	(*Player)(nil),             // 5: csgo.Player
-	(*TeamUpdate)(nil),         // 6: csgo.TeamUpdate
-	(*TickState)(nil),          // 7: csgo.TickState
-	(*Init)(nil),               // 8: csgo.Init
-	(*Frag)(nil),               // 9: csgo.Frag
-	(*Shot)(nil),               // 10: csgo.Shot
-	(*Grenade)(nil),            // 11: csgo.Grenade
-	(*SmokeCutout)(nil),        // 12: csgo.SmokeCutout
-	(*FireFootprint)(nil),      // 13: csgo.FireFootprint
-	(*GrenadeEffectTimer)(nil), // 14: csgo.GrenadeEffectTimer
-	(*GrenadeTracer)(nil),      // 15: csgo.GrenadeTracer
-	(*Bomb)(nil),               // 16: csgo.Bomb
-	(*Round)(nil),              // 17: csgo.Round
-	(*Progress)(nil),           // 18: csgo.Progress
-	(*RoundTime)(nil),          // 19: csgo.RoundTime
-	(*Demo)(nil),               // 20: csgo.Demo
+	(RoundTime_Phase)(0),       // 3: csgo.RoundTime.Phase
+	(Demo_DemoPlatformType)(0), // 4: csgo.Demo.DemoPlatformType
+	(*Message)(nil),            // 5: csgo.Message
+	(*Player)(nil),             // 6: csgo.Player
+	(*TeamUpdate)(nil),         // 7: csgo.TeamUpdate
+	(*TickState)(nil),          // 8: csgo.TickState
+	(*Init)(nil),               // 9: csgo.Init
+	(*Frag)(nil),               // 10: csgo.Frag
+	(*Shot)(nil),               // 11: csgo.Shot
+	(*Grenade)(nil),            // 12: csgo.Grenade
+	(*SmokeCutout)(nil),        // 13: csgo.SmokeCutout
+	(*FireFootprint)(nil),      // 14: csgo.FireFootprint
+	(*GrenadeEffectTimer)(nil), // 15: csgo.GrenadeEffectTimer
+	(*GrenadeTracer)(nil),      // 16: csgo.GrenadeTracer
+	(*Bomb)(nil),               // 17: csgo.Bomb
+	(*Round)(nil),              // 18: csgo.Round
+	(*Progress)(nil),           // 19: csgo.Progress
+	(*RoundTime)(nil),          // 20: csgo.RoundTime
+	(*Demo)(nil),               // 21: csgo.Demo
 }
 var file_Message_proto_depIdxs = []int32{
 	0,  // 0: csgo.Message.msgType:type_name -> csgo.Message.MessageType
-	6,  // 1: csgo.Message.teamUpdate:type_name -> csgo.TeamUpdate
-	7,  // 2: csgo.Message.tickState:type_name -> csgo.TickState
-	8,  // 3: csgo.Message.init:type_name -> csgo.Init
-	17, // 4: csgo.Message.round:type_name -> csgo.Round
-	18, // 5: csgo.Message.progress:type_name -> csgo.Progress
-	19, // 6: csgo.Message.roundTime:type_name -> csgo.RoundTime
-	10, // 7: csgo.Message.shot:type_name -> csgo.Shot
-	9,  // 8: csgo.Message.frag:type_name -> csgo.Frag
-	20, // 9: csgo.Message.demo:type_name -> csgo.Demo
-	11, // 10: csgo.Message.grenadeEvent:type_name -> csgo.Grenade
-	16, // 11: csgo.Message.bombEvent:type_name -> csgo.Bomb
-	5,  // 12: csgo.TickState.Players:type_name -> csgo.Player
-	11, // 13: csgo.TickState.Nades:type_name -> csgo.Grenade
-	16, // 14: csgo.TickState.Bomb:type_name -> csgo.Bomb
-	15, // 15: csgo.TickState.Tracers:type_name -> csgo.GrenadeTracer
-	14, // 16: csgo.TickState.EffectTimers:type_name -> csgo.GrenadeEffectTimer
-	13, // 17: csgo.TickState.FireFootprints:type_name -> csgo.FireFootprint
-	12, // 18: csgo.Grenade.smokeCutouts:type_name -> csgo.SmokeCutout
+	7,  // 1: csgo.Message.teamUpdate:type_name -> csgo.TeamUpdate
+	8,  // 2: csgo.Message.tickState:type_name -> csgo.TickState
+	9,  // 3: csgo.Message.init:type_name -> csgo.Init
+	18, // 4: csgo.Message.round:type_name -> csgo.Round
+	19, // 5: csgo.Message.progress:type_name -> csgo.Progress
+	20, // 6: csgo.Message.roundTime:type_name -> csgo.RoundTime
+	11, // 7: csgo.Message.shot:type_name -> csgo.Shot
+	10, // 8: csgo.Message.frag:type_name -> csgo.Frag
+	21, // 9: csgo.Message.demo:type_name -> csgo.Demo
+	12, // 10: csgo.Message.grenadeEvent:type_name -> csgo.Grenade
+	17, // 11: csgo.Message.bombEvent:type_name -> csgo.Bomb
+	6,  // 12: csgo.TickState.Players:type_name -> csgo.Player
+	12, // 13: csgo.TickState.Nades:type_name -> csgo.Grenade
+	17, // 14: csgo.TickState.Bomb:type_name -> csgo.Bomb
+	16, // 15: csgo.TickState.Tracers:type_name -> csgo.GrenadeTracer
+	15, // 16: csgo.TickState.EffectTimers:type_name -> csgo.GrenadeEffectTimer
+	14, // 17: csgo.TickState.FireFootprints:type_name -> csgo.FireFootprint
+	13, // 18: csgo.Grenade.smokeCutouts:type_name -> csgo.SmokeCutout
 	1,  // 19: csgo.Bomb.state:type_name -> csgo.Bomb.BombState
-	4,  // 20: csgo.Round.Ticks:type_name -> csgo.Message
-	6,  // 21: csgo.Round.TeamState:type_name -> csgo.TeamUpdate
+	5,  // 20: csgo.Round.Ticks:type_name -> csgo.Message
+	7,  // 21: csgo.Round.TeamState:type_name -> csgo.TeamUpdate
 	2,  // 22: csgo.Round.EndReason:type_name -> csgo.Round.RoundEndReason
-	3,  // 23: csgo.Demo.Platform:type_name -> csgo.Demo.DemoPlatformType
-	24, // [24:24] is the sub-list for method output_type
-	24, // [24:24] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	3,  // 23: csgo.RoundTime.phase:type_name -> csgo.RoundTime.Phase
+	4,  // 24: csgo.Demo.Platform:type_name -> csgo.Demo.DemoPlatformType
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_Message_proto_init() }
@@ -2156,7 +2230,7 @@ func file_Message_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_Message_proto_rawDesc), len(file_Message_proto_rawDesc)),
-			NumEnums:      4,
+			NumEnums:      5,
 			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   0,
