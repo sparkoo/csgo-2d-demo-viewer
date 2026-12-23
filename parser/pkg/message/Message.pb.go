@@ -874,12 +874,13 @@ func (x *TickState) GetFireFootprints() []*FireFootprint {
 }
 
 type Init struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MapName       string                 `protobuf:"bytes,1,opt,name=mapName,proto3" json:"mapName,omitempty"`
-	TName         string                 `protobuf:"bytes,2,opt,name=TName,proto3" json:"TName,omitempty"`
-	CTName        string                 `protobuf:"bytes,3,opt,name=CTName,proto3" json:"CTName,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	MapName        string                 `protobuf:"bytes,1,opt,name=mapName,proto3" json:"mapName,omitempty"`
+	TName          string                 `protobuf:"bytes,2,opt,name=TName,proto3" json:"TName,omitempty"`
+	CTName         string                 `protobuf:"bytes,3,opt,name=CTName,proto3" json:"CTName,omitempty"`
+	LowerFloorMaxZ *float32               `protobuf:"fixed32,4,opt,name=lowerFloorMaxZ,proto3,oneof" json:"lowerFloorMaxZ,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Init) Reset() {
@@ -931,6 +932,13 @@ func (x *Init) GetCTName() string {
 		return x.CTName
 	}
 	return ""
+}
+
+func (x *Init) GetLowerFloorMaxZ() float32 {
+	if x != nil && x.LowerFloorMaxZ != nil {
+		return *x.LowerFloorMaxZ
+	}
+	return 0
 }
 
 type Frag struct {
@@ -1087,6 +1095,7 @@ type Shot struct {
 	X             float64                `protobuf:"fixed64,2,opt,name=X,proto3" json:"X,omitempty"`
 	Y             float64                `protobuf:"fixed64,3,opt,name=Y,proto3" json:"Y,omitempty"`
 	Rotation      float32                `protobuf:"fixed32,4,opt,name=Rotation,proto3" json:"Rotation,omitempty"`
+	Z             float32                `protobuf:"fixed32,5,opt,name=z,proto3" json:"z,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1145,6 +1154,13 @@ func (x *Shot) GetY() float64 {
 func (x *Shot) GetRotation() float32 {
 	if x != nil {
 		return x.Rotation
+	}
+	return 0
+}
+
+func (x *Shot) GetZ() float32 {
+	if x != nil {
+		return x.Z
 	}
 	return 0
 }
@@ -1348,6 +1364,7 @@ type FireFootprint struct {
 	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Centers       []float32              `protobuf:"fixed32,2,rep,packed,name=centers,proto3" json:"centers,omitempty"` // Interleaved X/Y, in radar percentages.
 	Radius        float32                `protobuf:"fixed32,3,opt,name=radius,proto3" json:"radius,omitempty"`          // Patch radius in radar percentages.
+	Z             float32                `protobuf:"fixed32,4,opt,name=z,proto3" json:"z,omitempty"`                    // Inferno origin elevation, in world units.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1403,6 +1420,13 @@ func (x *FireFootprint) GetRadius() float32 {
 	return 0
 }
 
+func (x *FireFootprint) GetZ() float32 {
+	if x != nil {
+		return x.Z
+	}
+	return 0
+}
+
 type GrenadeEffectTimer struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1411,6 +1435,7 @@ type GrenadeEffectTimer struct {
 	Y             float32                `protobuf:"fixed32,4,opt,name=y,proto3" json:"y,omitempty"`
 	Remaining     float32                `protobuf:"fixed32,5,opt,name=remaining,proto3" json:"remaining,omitempty"`       // Fraction of the effect lifetime remaining, 0–1.
 	FadeProgress  float32                `protobuf:"fixed32,6,opt,name=fadeProgress,proto3" json:"fadeProgress,omitempty"` // Smoke fade after expiry, 0–1.
+	Z             float32                `protobuf:"fixed32,7,opt,name=z,proto3" json:"z,omitempty"`                       // Effect elevation in world units.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1487,6 +1512,13 @@ func (x *GrenadeEffectTimer) GetFadeProgress() float32 {
 	return 0
 }
 
+func (x *GrenadeEffectTimer) GetZ() float32 {
+	if x != nil {
+		return x.Z
+	}
+	return 0
+}
+
 type GrenadeTracer struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Team    string                 `protobuf:"bytes,5,opt,name=team,proto3" json:"team,omitempty"`
@@ -1496,7 +1528,9 @@ type GrenadeTracer struct {
 	// Nonzero for landed trails. Only the first update for this round-local ID carries the path.
 	LandedPathId uint32 `protobuf:"varint,8,opt,name=landedPathId,proto3" json:"landedPathId,omitempty"`
 	// Zero-based vertex indices of recorded impacts (one vertex per x, y pair).
-	Impacts       []uint32 `protobuf:"varint,9,rep,packed,name=impacts,proto3" json:"impacts,omitempty"`
+	Impacts []uint32 `protobuf:"varint,9,rep,packed,name=impacts,proto3" json:"impacts,omitempty"`
+	// One world Z per vertex, only on maps with multiple floors.
+	Elevations    []float32 `protobuf:"fixed32,10,rep,packed,name=elevations,proto3" json:"elevations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1562,6 +1596,13 @@ func (x *GrenadeTracer) GetLandedPathId() uint32 {
 func (x *GrenadeTracer) GetImpacts() []uint32 {
 	if x != nil {
 		return x.Impacts
+	}
+	return nil
+}
+
+func (x *GrenadeTracer) GetElevations() []float32 {
+	if x != nil {
+		return x.Elevations
 	}
 	return nil
 }
@@ -2020,11 +2061,13 @@ const file_Message_proto_rawDesc = "" +
 	".csgo.BombR\x04Bomb\x12-\n" +
 	"\aTracers\x18\x04 \x03(\v2\x13.csgo.GrenadeTracerR\aTracers\x12<\n" +
 	"\fEffectTimers\x18\x05 \x03(\v2\x18.csgo.GrenadeEffectTimerR\fEffectTimers\x12;\n" +
-	"\x0eFireFootprints\x18\x06 \x03(\v2\x13.csgo.FireFootprintR\x0eFireFootprints\"N\n" +
+	"\x0eFireFootprints\x18\x06 \x03(\v2\x13.csgo.FireFootprintR\x0eFireFootprints\"\x8e\x01\n" +
 	"\x04Init\x12\x18\n" +
 	"\amapName\x18\x01 \x01(\tR\amapName\x12\x14\n" +
 	"\x05TName\x18\x02 \x01(\tR\x05TName\x12\x16\n" +
-	"\x06CTName\x18\x03 \x01(\tR\x06CTName\"\xd2\x03\n" +
+	"\x06CTName\x18\x03 \x01(\tR\x06CTName\x12+\n" +
+	"\x0elowerFloorMaxZ\x18\x04 \x01(\x02H\x00R\x0elowerFloorMaxZ\x88\x01\x01B\x11\n" +
+	"\x0f_lowerFloorMaxZ\"\xd2\x03\n" +
 	"\x04Frag\x12\x1e\n" +
 	"\n" +
 	"VictimName\x18\x01 \x01(\tR\n" +
@@ -2052,12 +2095,13 @@ const file_Message_proto_rawDesc = "" +
 	"\fThroughSmoke\x18\v \x01(\bR\fThroughSmoke\x12\"\n" +
 	"\fAssisterName\x18\f \x01(\tR\fAssisterName\x12\"\n" +
 	"\fAssisterTeam\x18\r \x01(\tR\fAssisterTeam\x12 \n" +
-	"\vIsKnifeKill\x18\x0e \x01(\bR\vIsKnifeKill\"Z\n" +
+	"\vIsKnifeKill\x18\x0e \x01(\bR\vIsKnifeKill\"h\n" +
 	"\x04Shot\x12\x1a\n" +
 	"\bPlayerId\x18\x01 \x01(\x05R\bPlayerId\x12\f\n" +
 	"\x01X\x18\x02 \x01(\x01R\x01X\x12\f\n" +
 	"\x01Y\x18\x03 \x01(\x01R\x01Y\x12\x1a\n" +
-	"\bRotation\x18\x04 \x01(\x02R\bRotation\"\xc4\x02\n" +
+	"\bRotation\x18\x04 \x01(\x02R\bRotation\x12\f\n" +
+	"\x01z\x18\x05 \x01(\x02R\x01z\"\xc4\x02\n" +
 	"\aGrenade\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\f\n" +
@@ -2075,24 +2119,30 @@ const file_Message_proto_rawDesc = "" +
 	"\vSmokeCutout\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x02R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x02R\x01y\x12\x16\n" +
-	"\x06radius\x18\x03 \x01(\x02R\x06radius\"Q\n" +
+	"\x06radius\x18\x03 \x01(\x02R\x06radius\"_\n" +
 	"\rFireFootprint\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x18\n" +
 	"\acenters\x18\x02 \x03(\x02R\acenters\x12\x16\n" +
-	"\x06radius\x18\x03 \x01(\x02R\x06radius\"\x96\x01\n" +
+	"\x06radius\x18\x03 \x01(\x02R\x06radius\x12\f\n" +
+	"\x01z\x18\x04 \x01(\x02R\x01z\"\xa4\x01\n" +
 	"\x12GrenadeEffectTimer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04team\x18\x02 \x01(\tR\x04team\x12\f\n" +
 	"\x01x\x18\x03 \x01(\x02R\x01x\x12\f\n" +
 	"\x01y\x18\x04 \x01(\x02R\x01y\x12\x1c\n" +
 	"\tremaining\x18\x05 \x01(\x02R\tremaining\x12\"\n" +
-	"\ffadeProgress\x18\x06 \x01(\x02R\ffadeProgress\"\x99\x01\n" +
+	"\ffadeProgress\x18\x06 \x01(\x02R\ffadeProgress\x12\f\n" +
+	"\x01z\x18\a \x01(\x02R\x01z\"\xb9\x01\n" +
 	"\rGrenadeTracer\x12\x12\n" +
 	"\x04team\x18\x05 \x01(\tR\x04team\x12\x18\n" +
 	"\aopacity\x18\x06 \x01(\x02R\aopacity\x12\x16\n" +
 	"\x06points\x18\a \x03(\x02R\x06points\x12\"\n" +
 	"\flandedPathId\x18\b \x01(\rR\flandedPathId\x12\x18\n" +
-	"\aimpacts\x18\t \x03(\rR\aimpactsJ\x04\b\x01\x10\x05\"\xb6\x01\n" +
+	"\aimpacts\x18\t \x03(\rR\aimpacts\x12\x1e\n" +
+	"\n" +
+	"elevations\x18\n" +
+	" \x03(\x02R\n" +
+	"elevationsJ\x04\b\x01\x10\x05\"\xb6\x01\n" +
 	"\x04Bomb\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\x12\f\n" +
@@ -2225,6 +2275,7 @@ func file_Message_proto_init() {
 		return
 	}
 	file_Message_proto_msgTypes[0].OneofWrappers = []any{}
+	file_Message_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

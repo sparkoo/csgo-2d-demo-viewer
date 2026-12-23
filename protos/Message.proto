@@ -90,6 +90,7 @@ message Init {
   string mapName = 1;
   string TName = 2;
   string CTName = 3;
+  optional float lowerFloorMaxZ = 4;
 }
 
 message Frag {
@@ -114,6 +115,7 @@ message Shot {
   double X = 2;
   double Y = 3;
   float Rotation = 4;
+  float z = 5;
 }
 
 message Grenade {
@@ -143,6 +145,7 @@ message FireFootprint {
   int32 id = 1;
   repeated float centers = 2; // Interleaved X/Y, in radar percentages.
   float radius = 3; // Patch radius in radar percentages.
+  float z = 4; // Inferno origin elevation, in world units.
 }
 
 message GrenadeEffectTimer {
@@ -152,6 +155,7 @@ message GrenadeEffectTimer {
   float y = 4;
   float remaining = 5; // Fraction of the effect lifetime remaining, 0–1.
   float fadeProgress = 6; // Smoke fade after expiry, 0–1.
+  float z = 7; // Effect elevation in world units.
 }
 
 message GrenadeTracer {
@@ -164,6 +168,8 @@ message GrenadeTracer {
   uint32 landedPathId = 8;
   // Zero-based vertex indices of recorded impacts (one vertex per x, y pair).
   repeated uint32 impacts = 9;
+  // One world Z per vertex, only on maps with multiple floors.
+  repeated float elevations = 10;
 }
 
 message Bomb {

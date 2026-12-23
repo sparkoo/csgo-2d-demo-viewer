@@ -1,6 +1,15 @@
+import { useEffect } from "react";
 import "./MapPlayer.css";
 
-export default function MapPlayer({ player }) {
+export default function MapPlayer({ player, onFadeOut }) {
+  const departing = onFadeOut ? player : null;
+  useEffect(() => {
+    if (!departing) return;
+    // Remove after the crossfade even if reduced motion disables the transition.
+    const timeout = setTimeout(() => onFadeOut(departing), 220);
+    return () => clearTimeout(timeout);
+  }, [onFadeOut, departing]);
+
   const position = {
     left: `${player.x}%`,
     top: `${player.y}%`,
@@ -11,7 +20,11 @@ export default function MapPlayer({ player }) {
   const markerState = player.alive ? (player.flashed ? "flashed" : "") : "player--dead";
 
   return (
-    <div className={`player ${player.team} ${markerState}`} style={position}>
+    <div
+      className={`player ${player.team} ${markerState}${departing ? " player--departing" : ""}`}
+      style={position}
+      aria-hidden={departing ? true : undefined}
+    >
       <div className="playerArrowContainer">
         {player.alive ? (
           <div className={`playerArrow ${player.team}`}

@@ -5,7 +5,9 @@ import { fireCoverage } from "./map/fireCoverage.js";
 
 // Decode and prepare playback data off the UI thread, once per parser message.
 export function decodeMessage(data) {
-  const msg = globalThis.proto.Message.deserializeBinary(data).toObject();
+  const wire = globalThis.proto.Message.deserializeBinary(data);
+  const msg = wire.toObject();
+  if (wire.getInit()?.hasLowerfloormaxz()) msg.init.lowerFloorMaxZ = msg.init.lowerfloormaxz;
   if (msg.msgtype === 6) {
     const ticks = [];
     const landedPaths = new Map();
@@ -28,10 +30,10 @@ export function decodeMessage(data) {
         const id = tracer.landedpathid;
         if (!id) continue;
         if (tracer.pointsList.length) {
-          landedPaths.set(id, [tracer.pointsList, tracer.impactsList]);
+          landedPaths.set(id, [tracer.pointsList, tracer.impactsList, tracer.elevationsList]);
         } else {
           const path = landedPaths.get(id);
-          if (path) [tracer.pointsList, tracer.impactsList] = path;
+          if (path) [tracer.pointsList, tracer.impactsList, tracer.elevationsList] = path;
         }
       }
       // Grenades are sorted by ID after mask assignment, so a reference can precede its definition.

@@ -58,11 +58,11 @@ func (timers grenadeEffectTimers) finish(id common.UniqueID, now time.Duration) 
 	}
 }
 
-func (effect *timedGrenadeEffect) sample(id int32, x, y float64, now time.Duration) *message.GrenadeEffectTimer {
+func (effect *timedGrenadeEffect) sample(id int32, x, y, z float64, now time.Duration) *message.GrenadeEffectTimer {
 	if effect.ended || effect.team == "" {
 		return nil
 	}
-	marker := &message.GrenadeEffectTimer{Id: id, X: float32(x), Y: float32(y), Team: effect.team}
+	marker := &message.GrenadeEffectTimer{Id: id, X: float32(x), Y: float32(y), Z: float32(z), Team: effect.team}
 	effect.samples = append(effect.samples, grenadeTimerSample{at: now, marker: marker})
 	return marker
 }
@@ -85,7 +85,7 @@ func (timers grenadeEffectTimers) appendSmokeFades(nades []*message.Grenade, mar
 		nades = append(nades, smoke)
 		if effect.team != "" && !slices.ContainsFunc(markers, func(marker *message.GrenadeEffectTimer) bool { return marker.Id == id }) {
 			markers = append(markers, &message.GrenadeEffectTimer{
-				Id: id, Team: effect.team, X: float32(smoke.X), Y: float32(smoke.Y), FadeProgress: progress,
+				Id: id, Team: effect.team, X: float32(smoke.X), Y: float32(smoke.Y), Z: float32(smoke.Z), FadeProgress: progress,
 			})
 		}
 	}

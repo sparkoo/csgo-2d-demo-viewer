@@ -220,9 +220,10 @@ func parseMatch(parser *dem.Parser, handler func(msg *message.Message, state *de
 				MsgType: message.Message_InitType,
 				Tick:    int32(parser.CurrentFrame()),
 				Init: &message.Init{
-					MapName: mapCS.Name,
-					CTName:  parser.GameState().TeamCounterTerrorists().ClanName(),
-					TName:   parser.GameState().TeamTerrorists().ClanName(),
+					MapName:        mapCS.Name,
+					CTName:         parser.GameState().TeamCounterTerrorists().ClanName(),
+					TName:          parser.GameState().TeamTerrorists().ClanName(),
+					LowerFloorMaxZ: mapCS.LowerFloorMaxZ,
 				},
 			}, parser.GameState())
 			gameStarted = true
@@ -354,12 +355,14 @@ func grenadeEffect(msg *message.Message, mapCS *MapCS, id int, pos r3.Vector, ki
 
 func handleWeaponFireEvent(e events.WeaponFire, mapCS *MapCS, msg *message.Message) *message.Message {
 	if c := e.Weapon.Class(); c == common.EqClassPistols || c == common.EqClassSMG || c == common.EqClassHeavy || c == common.EqClassRifle {
-		x, y := translatePosition(e.Shooter.Position(), mapCS)
+		pos := e.Shooter.Position()
+		x, y := translatePosition(pos, mapCS)
 		msg.MsgType = message.Message_ShotType
 		msg.Shot = &message.Shot{
 			PlayerId: int32(e.Shooter.UserID),
 			X:        x,
 			Y:        y,
+			Z:        float32(pos.Z),
 			Rotation: -(e.Shooter.ViewDirectionX() - 90.0),
 		}
 		return msg
@@ -427,15 +430,16 @@ func addFullTickState(tick *dem.GameState, mapCS *MapCS, bombH *bombHandler, sna
 		if !isActiveSmoke(g) {
 			continue
 		}
-		x, y := translatePosition(g.Position(), mapCS)
-		nade := &message.Grenade{Id: int32(g.Entity.ID()), Kind: "smoke", X: x, Y: y, Z: g.Position().Z, Action: "explode"}
+		pos := g.Position()
+		x, y := translatePosition(pos, mapCS)
+		nade := &message.Grenade{Id: int32(g.Entity.ID()), Kind: "smoke", X: x, Y: y, Z: pos.Z, Action: "explode"}
 		effect := effectTimers.start(g.UniqueID(), projectileTeam(g), now, defaultSmokeLifetime)
 		if effect.ended {
 			continue
 		}
 		smokes.setFootprint(nade, g, mapCS, now)
 		effect.lastSmoke = nade
-		if timer := effect.sample(nade.Id, nade.X, nade.Y, now); timer != nil {
+		if timer := effect.sample(nade.Id, nade.X, nade.Y, nade.Z, now); timer != nil {
 			timers = append(timers, timer)
 		}
 		nades = append(nades, nade)
@@ -444,9 +448,10 @@ func addFullTickState(tick *dem.GameState, mapCS *MapCS, bombH *bombHandler, sna
 	footprints := fireFootprints(infernos, mapCS)
 	for _, footprint := range footprints {
 		inferno := infernos[int(footprint.Id)]
-		x, y := translatePosition(inferno.Entity.Position(), mapCS)
+		pos := inferno.Entity.Position()
+		x, y := translatePosition(pos, mapCS)
 		effect := effectTimers.start(inferno.UniqueID(), timerTeam(inferno.Thrower()), now, defaultFireLifetime)
-		if timer := effect.sample(footprint.Id, x, y, now); timer != nil {
+		if timer := effect.sample(footprint.Id, x, y, pos.Z, now); timer != nil {
 			timers = append(timers, timer)
 		}
 	}

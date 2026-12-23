@@ -17,9 +17,9 @@ import jspb from "google-protobuf";
 var goog = jspb;
 var global =
     (typeof globalThis !== 'undefined' && globalThis) ||
-    (typeof window !== 'undefined' && window) ||
-    (typeof global !== 'undefined' && global) ||
-    (typeof self !== 'undefined' && self) ||
+    (typeof window !== 'undefined') && window ||
+    (typeof global !== 'undefined') && global ||
+    (typeof self !== 'undefined') && self ||
     (function () { return this; }).call(null) ||
     Function('return this')();
 
@@ -2778,7 +2778,8 @@ proto.csgo.Init.toObject = function(includeInstance, msg) {
   var f, obj = {
     mapname: jspb.Message.getFieldWithDefault(msg, 1, ""),
     tname: jspb.Message.getFieldWithDefault(msg, 2, ""),
-    ctname: jspb.Message.getFieldWithDefault(msg, 3, "")
+    ctname: jspb.Message.getFieldWithDefault(msg, 3, ""),
+    lowerfloormaxz: jspb.Message.getFloatingPointFieldWithDefault(msg, 4, 0.0)
   };
 
   if (includeInstance) {
@@ -2827,6 +2828,10 @@ proto.csgo.Init.deserializeBinaryFromReader = function(msg, reader) {
       var value = /** @type {string} */ (reader.readString());
       msg.setCtname(value);
       break;
+    case 4:
+      var value = /** @type {number} */ (reader.readFloat());
+      msg.setLowerfloormaxz(value);
+      break;
     default:
       reader.skipField();
       break;
@@ -2874,6 +2879,13 @@ proto.csgo.Init.serializeBinaryToWriter = function(message, writer) {
   if (f.length > 0) {
     writer.writeString(
       3,
+      f
+    );
+  }
+  f = /** @type {number} */ (jspb.Message.getField(message, 4));
+  if (f != null) {
+    writer.writeFloat(
+      4,
       f
     );
   }
@@ -2931,6 +2943,42 @@ proto.csgo.Init.prototype.getCtname = function() {
  */
 proto.csgo.Init.prototype.setCtname = function(value) {
   return jspb.Message.setProto3StringField(this, 3, value);
+};
+
+
+/**
+ * optional float lowerFloorMaxZ = 4;
+ * @return {number}
+ */
+proto.csgo.Init.prototype.getLowerfloormaxz = function() {
+  return /** @type {number} */ (jspb.Message.getFloatingPointFieldWithDefault(this, 4, 0.0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.csgo.Init} returns this
+ */
+proto.csgo.Init.prototype.setLowerfloormaxz = function(value) {
+  return jspb.Message.setField(this, 4, value);
+};
+
+
+/**
+ * Clears the field making it undefined.
+ * @return {!proto.csgo.Init} returns this
+ */
+proto.csgo.Init.prototype.clearLowerfloormaxz = function() {
+  return jspb.Message.setField(this, 4, undefined);
+};
+
+
+/**
+ * Returns whether this field is set.
+ * @return {boolean}
+ */
+proto.csgo.Init.prototype.hasLowerfloormaxz = function() {
+  return jspb.Message.getField(this, 4) != null;
 };
 
 
@@ -3489,7 +3537,8 @@ proto.csgo.Shot.toObject = function(includeInstance, msg) {
     playerid: jspb.Message.getFieldWithDefault(msg, 1, 0),
     x: jspb.Message.getFloatingPointFieldWithDefault(msg, 2, 0.0),
     y: jspb.Message.getFloatingPointFieldWithDefault(msg, 3, 0.0),
-    rotation: jspb.Message.getFloatingPointFieldWithDefault(msg, 4, 0.0)
+    rotation: jspb.Message.getFloatingPointFieldWithDefault(msg, 4, 0.0),
+    z: jspb.Message.getFloatingPointFieldWithDefault(msg, 5, 0.0)
   };
 
   if (includeInstance) {
@@ -3541,6 +3590,10 @@ proto.csgo.Shot.deserializeBinaryFromReader = function(msg, reader) {
     case 4:
       var value = /** @type {number} */ (reader.readFloat());
       msg.setRotation(value);
+      break;
+    case 5:
+      var value = /** @type {number} */ (reader.readFloat());
+      msg.setZ(value);
       break;
     default:
       reader.skipField();
@@ -3596,6 +3649,13 @@ proto.csgo.Shot.serializeBinaryToWriter = function(message, writer) {
   if (f !== 0.0) {
     writer.writeFloat(
       4,
+      f
+    );
+  }
+  f = message.getZ();
+  if (f !== 0.0) {
+    writer.writeFloat(
+      5,
       f
     );
   }
@@ -3671,6 +3731,24 @@ proto.csgo.Shot.prototype.getRotation = function() {
  */
 proto.csgo.Shot.prototype.setRotation = function(value) {
   return jspb.Message.setProto3FloatField(this, 4, value);
+};
+
+
+/**
+ * optional float z = 5;
+ * @return {number}
+ */
+proto.csgo.Shot.prototype.getZ = function() {
+  return /** @type {number} */ (jspb.Message.getFloatingPointFieldWithDefault(this, 5, 0.0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.csgo.Shot} returns this
+ */
+proto.csgo.Shot.prototype.setZ = function(value) {
+  return jspb.Message.setProto3FloatField(this, 5, value);
 };
 
 
@@ -4419,7 +4497,8 @@ proto.csgo.FireFootprint.toObject = function(includeInstance, msg) {
   var f, obj = {
     id: jspb.Message.getFieldWithDefault(msg, 1, 0),
     centersList: (f = jspb.Message.getRepeatedFloatingPointField(msg, 2)) == null ? undefined : f,
-    radius: jspb.Message.getFloatingPointFieldWithDefault(msg, 3, 0.0)
+    radius: jspb.Message.getFloatingPointFieldWithDefault(msg, 3, 0.0),
+    z: jspb.Message.getFloatingPointFieldWithDefault(msg, 4, 0.0)
   };
 
   if (includeInstance) {
@@ -4470,6 +4549,10 @@ proto.csgo.FireFootprint.deserializeBinaryFromReader = function(msg, reader) {
       var value = /** @type {number} */ (reader.readFloat());
       msg.setRadius(value);
       break;
+    case 4:
+      var value = /** @type {number} */ (reader.readFloat());
+      msg.setZ(value);
+      break;
     default:
       reader.skipField();
       break;
@@ -4517,6 +4600,13 @@ proto.csgo.FireFootprint.serializeBinaryToWriter = function(message, writer) {
   if (f !== 0.0) {
     writer.writeFloat(
       3,
+      f
+    );
+  }
+  f = message.getZ();
+  if (f !== 0.0) {
+    writer.writeFloat(
+      4,
       f
     );
   }
@@ -4596,6 +4686,24 @@ proto.csgo.FireFootprint.prototype.setRadius = function(value) {
 };
 
 
+/**
+ * optional float z = 4;
+ * @return {number}
+ */
+proto.csgo.FireFootprint.prototype.getZ = function() {
+  return /** @type {number} */ (jspb.Message.getFloatingPointFieldWithDefault(this, 4, 0.0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.csgo.FireFootprint} returns this
+ */
+proto.csgo.FireFootprint.prototype.setZ = function(value) {
+  return jspb.Message.setProto3FloatField(this, 4, value);
+};
+
+
 
 
 
@@ -4633,7 +4741,8 @@ proto.csgo.GrenadeEffectTimer.toObject = function(includeInstance, msg) {
     x: jspb.Message.getFloatingPointFieldWithDefault(msg, 3, 0.0),
     y: jspb.Message.getFloatingPointFieldWithDefault(msg, 4, 0.0),
     remaining: jspb.Message.getFloatingPointFieldWithDefault(msg, 5, 0.0),
-    fadeprogress: jspb.Message.getFloatingPointFieldWithDefault(msg, 6, 0.0)
+    fadeprogress: jspb.Message.getFloatingPointFieldWithDefault(msg, 6, 0.0),
+    z: jspb.Message.getFloatingPointFieldWithDefault(msg, 7, 0.0)
   };
 
   if (includeInstance) {
@@ -4693,6 +4802,10 @@ proto.csgo.GrenadeEffectTimer.deserializeBinaryFromReader = function(msg, reader
     case 6:
       var value = /** @type {number} */ (reader.readFloat());
       msg.setFadeprogress(value);
+      break;
+    case 7:
+      var value = /** @type {number} */ (reader.readFloat());
+      msg.setZ(value);
       break;
     default:
       reader.skipField();
@@ -4762,6 +4875,13 @@ proto.csgo.GrenadeEffectTimer.serializeBinaryToWriter = function(message, writer
   if (f !== 0.0) {
     writer.writeFloat(
       6,
+      f
+    );
+  }
+  f = message.getZ();
+  if (f !== 0.0) {
+    writer.writeFloat(
+      7,
       f
     );
   }
@@ -4876,13 +4996,31 @@ proto.csgo.GrenadeEffectTimer.prototype.setFadeprogress = function(value) {
 };
 
 
+/**
+ * optional float z = 7;
+ * @return {number}
+ */
+proto.csgo.GrenadeEffectTimer.prototype.getZ = function() {
+  return /** @type {number} */ (jspb.Message.getFloatingPointFieldWithDefault(this, 7, 0.0));
+};
+
+
+/**
+ * @param {number} value
+ * @return {!proto.csgo.GrenadeEffectTimer} returns this
+ */
+proto.csgo.GrenadeEffectTimer.prototype.setZ = function(value) {
+  return jspb.Message.setProto3FloatField(this, 7, value);
+};
+
+
 
 /**
  * List of repeated fields within this message type.
  * @private {!Array<number>}
  * @const
  */
-proto.csgo.GrenadeTracer.repeatedFields_ = [7,9];
+proto.csgo.GrenadeTracer.repeatedFields_ = [7,9,10];
 
 
 
@@ -4919,7 +5057,8 @@ proto.csgo.GrenadeTracer.toObject = function(includeInstance, msg) {
     opacity: jspb.Message.getFloatingPointFieldWithDefault(msg, 6, 0.0),
     pointsList: (f = jspb.Message.getRepeatedFloatingPointField(msg, 7)) == null ? undefined : f,
     landedpathid: jspb.Message.getFieldWithDefault(msg, 8, 0),
-    impactsList: (f = jspb.Message.getRepeatedField(msg, 9)) == null ? undefined : f
+    impactsList: (f = jspb.Message.getRepeatedField(msg, 9)) == null ? undefined : f,
+    elevationsList: (f = jspb.Message.getRepeatedFloatingPointField(msg, 10)) == null ? undefined : f
   };
 
   if (includeInstance) {
@@ -4978,6 +5117,12 @@ proto.csgo.GrenadeTracer.deserializeBinaryFromReader = function(msg, reader) {
       var values = /** @type {!Array<number>} */ (reader.isDelimited() ? reader.readPackedUint32() : [reader.readUint32()]);
       for (var i = 0; i < values.length; i++) {
         msg.addImpacts(values[i]);
+      }
+      break;
+    case 10:
+      var values = /** @type {!Array<number>} */ (reader.isDelimited() ? reader.readPackedFloat() : [reader.readFloat()]);
+      for (var i = 0; i < values.length; i++) {
+        msg.addElevations(values[i]);
       }
       break;
     default:
@@ -5041,6 +5186,13 @@ proto.csgo.GrenadeTracer.serializeBinaryToWriter = function(message, writer) {
   if (f.length > 0) {
     writer.writePackedUint32(
       9,
+      f
+    );
+  }
+  f = message.getElevationsList();
+  if (f.length > 0) {
+    writer.writePackedFloat(
+      10,
       f
     );
   }
@@ -5172,6 +5324,43 @@ proto.csgo.GrenadeTracer.prototype.addImpacts = function(value, opt_index) {
  */
 proto.csgo.GrenadeTracer.prototype.clearImpactsList = function() {
   return this.setImpactsList([]);
+};
+
+
+/**
+ * repeated float elevations = 10;
+ * @return {!Array<number>}
+ */
+proto.csgo.GrenadeTracer.prototype.getElevationsList = function() {
+  return /** @type {!Array<number>} */ (jspb.Message.getRepeatedFloatingPointField(this, 10));
+};
+
+
+/**
+ * @param {!Array<number>} value
+ * @return {!proto.csgo.GrenadeTracer} returns this
+ */
+proto.csgo.GrenadeTracer.prototype.setElevationsList = function(value) {
+  return jspb.Message.setField(this, 10, value || []);
+};
+
+
+/**
+ * @param {number} value
+ * @param {number=} opt_index
+ * @return {!proto.csgo.GrenadeTracer} returns this
+ */
+proto.csgo.GrenadeTracer.prototype.addElevations = function(value, opt_index) {
+  return jspb.Message.addToRepeatedField(this, 10, value, opt_index);
+};
+
+
+/**
+ * Clears the list making it empty but non-null.
+ * @return {!proto.csgo.GrenadeTracer} returns this
+ */
+proto.csgo.GrenadeTracer.prototype.clearElevationsList = function() {
+  return this.setElevationsList([]);
 };
 
 

@@ -19,6 +19,7 @@ func fireFootprints(infernos map[int]*common.Inferno, mapCS *MapCS) []*message.F
 	var footprints []*message.FireFootprint
 	for id, inferno := range infernos {
 		if footprint := projectFireFootprint(int32(id), inferno.Fires().List(), mapCS); footprint != nil {
+			footprint.Z = float32(inferno.Entity.Position().Z)
 			footprints = append(footprints, footprint)
 		}
 	}

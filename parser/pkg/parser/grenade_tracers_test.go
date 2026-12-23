@@ -87,6 +87,26 @@ func TestGrenadeTracerUpdatesTipBetweenRetainedSamples(t *testing.T) {
 	}
 }
 
+func TestGrenadeTracerRetainsElevationThroughLanding(t *testing.T) {
+	mapCS := &MapDeNuke
+	projectile := common.NewGrenadeProjectile(1)
+	release := r3.Vector{X: 50, Y: 100, Z: -400}
+	drop := r3.Vector{X: 50, Y: 100, Z: -640}
+	landing := r3.Vector{X: 100, Y: 200, Z: -640}
+	projectile.Trajectory = []common.TrajectoryEntry{{Position: release}}
+	var state grenadeTracers
+	first := state.inFlight(projectile, drop, "CT", mapCS, false)
+	state.impact(projectile, drop, mapCS)
+	state.land(projectile, landing, time.Second, mapCS)
+	landed := state.appendRecent(nil, time.Second)
+	if !slices.Equal(first.GetElevations(), []float32{-400, -640}) || !slices.Equal(landed[0].Elevations, []float32{-400, -640, -640}) {
+		t.Fatalf("missing flight elevations: first %v, landed %v", first, landed)
+	}
+	if fade := state.appendRecent(nil, time.Second+time.Millisecond); len(fade[0].Elevations) != 0 {
+		t.Fatal("fade update repeated the path elevations")
+	}
+}
+
 func TestGrenadeTracerMissingThrowData(t *testing.T) {
 	projectile := common.NewGrenadeProjectile(2)
 	if side := projectileTeam(projectile); side != "" {

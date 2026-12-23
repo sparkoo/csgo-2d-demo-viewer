@@ -10,6 +10,7 @@ import MapGrenadeTimer from "./MapGrenadeTimer";
 import MapPlayer from "./MapPlayer";
 import MapShot from "./MapShot";
 import { hasDragged, mapPoint } from "./mapPointer.js";
+import { radarLayer, updateDepartingPlayers } from "./radarLayer.js";
 
 // Import map overviews
 import deAncient from "../../assets/overviews/de_ancient.png";
@@ -47,14 +48,18 @@ const mapOverviews = {
   empty: emptyMap,
 };
 
+// Leave less vertical padding around wide radar images without changing their coordinates.
+const floorOverviewHeights = { de_nuke: 0.6, de_vertigo: 0.78 };
+
 class Map2d extends Component {
   constructor(props) {
     super(props);
     this.state = {
       mapName: "empty",
-      layer: "",
-      hasLower: false,
+      lowerFloorMaxZ: undefined,
+      annotationLayer: "",
       players: [],
+      departingPlayers: [],
       shots: [],
       nades: [],
       fireFootprints: [],
@@ -86,7 +91,14 @@ class Map2d extends Component {
       }.bind(this),
     );
     props.messageBus.listen([14], this.handleNadeExplosion.bind(this));
-    props.messageBus.listen([MSG_PLAY_ROUND_UPDATE], () => this.setState({ grenadeTracers: [], grenadeTimers: [], nades: [], fireFootprints: [] }));
+    props.messageBus.listen([MSG_PLAY_ROUND_UPDATE], () => this.setState(({ players, lowerFloorMaxZ }) => ({
+      players: Number.isFinite(lowerFloorMaxZ) ? [] : players,
+      departingPlayers: [],
+      grenadeTracers: [],
+      grenadeTimers: [],
+      nades: [],
+      fireFootprints: [],
+    })));
   }
 
   componentDidMount() {
@@ -101,18 +113,23 @@ class Map2d extends Component {
     window.removeEventListener("blur", this.handleBlur);
   }
 
-  tickUpdate(message) {
-    if (message.tickstate.playersList) {
-      this.setState({
-        players: message.tickstate.playersList,
-        nades: message.tickstate.nadesList,
-        grenadeTracers: message.tickstate.tracersList ?? [],
-        grenadeTimers: message.tickstate.effecttimersList ?? [],
-        fireFootprints: message.tickstate.firefootprintsList ?? [],
-        bomb: message.tickstate.bomb,
-      });
+  tickUpdate({ tickstate }) {
+    if (tickstate.playersList) {
+      this.setState(({ players, departingPlayers, lowerFloorMaxZ }) => ({
+        players: tickstate.playersList,
+        departingPlayers: updateDepartingPlayers(players, tickstate.playersList, departingPlayers, lowerFloorMaxZ),
+        nades: tickstate.nadesList,
+        grenadeTracers: tickstate.tracersList ?? [],
+        grenadeTimers: tickstate.effecttimersList ?? [],
+        fireFootprints: tickstate.firefootprintsList ?? [],
+        bomb: tickstate.bomb,
+      }));
     }
   }
+
+  removeDepartedPlayer = (player) => {
+    this.setState(({ departingPlayers }) => ({ departingPlayers: departingPlayers.filter((p) => p !== player) }));
+  };
 
   handleShot(msg) {
     this.setState({
@@ -131,21 +148,21 @@ class Map2d extends Component {
     switch (message.msgtype) {
       case 4:
         console.log(message.init.mapname);
-        this.setMapName(message.init.mapname);
+        this.setMapName(message.init.mapname, message.init.lowerFloorMaxZ);
         break;
       default:
         console.log("unknown message [Map2d.js]", message);
     }
   }
 
-  setMapName(name) {
-    const hasLower =
-      name === "de_nuke" || name === "de_train" || name === "de_vertigo";
+  setMapName(name, lowerFloorMaxZ) {
     this.endGesture();
     this.setState({
       mapName: name,
-      layer: "",
-      hasLower: hasLower,
+      lowerFloorMaxZ: mapOverviews[`${name}_lower`] ? lowerFloorMaxZ : undefined,
+      players: [],
+      departingPlayers: [],
+      annotationLayer: "",
       annotations: { "": [], _lower: [] },
     });
   }
@@ -166,24 +183,14 @@ class Map2d extends Component {
     });
   }
 
-  toggleLayer() {
-    if (this.state.hasLower) {
-      this.endGesture();
-      this.setState({
-        layer: this.state.layer === "_lower" ? "" : "_lower",
-      });
-    }
-  }
-
   handleKeyDown = (event) => {
     if (event.key === "Control") {
       this.setState({ markerActive: true });
     } else if (event.key === "Escape") {
       this.endGesture();
       this.clearAnnotations();
-    } else if (!event.ctrlKey && !event.metaKey) {
-      if (event.key.toLowerCase() === "q") this.toggleLayer();
-      else if (event.key.toLowerCase() === "w") this.resetZoom();
+    } else if (!event.ctrlKey && !event.metaKey && event.key.toLowerCase() === "w") {
+      this.resetZoom();
     }
   };
 
@@ -198,18 +205,19 @@ class Map2d extends Component {
     this.setState({ markerActive: false });
   };
 
-  clearAnnotations() {
-    this.setState(({ annotations, layer }) => ({
+  clearAnnotations(layer = this.state.annotationLayer) {
+    this.setState(({ annotations }) => ({
       annotations: { ...annotations, [layer]: [] },
     }));
   }
 
-  handlePointerDown = (event) => {
+  handlePointerDown = (event, layer) => {
     if (!event.isPrimary || event.button !== 0 || this.gesture) return;
     const { pointerId, clientX, clientY, ctrlKey, currentTarget } = event;
-    const { layer } = this.state;
+    this.setState({ annotationLayer: layer });
     this.gesture = {
       pointerId,
+      layer,
       drawing: ctrlKey,
       dragged: false,
       start: { clientX, clientY },
@@ -242,7 +250,8 @@ class Map2d extends Component {
       const point = mapPoint(event.currentTarget.getBoundingClientRect(), event);
       if (point === gesture.lastPoint) return;
       gesture.lastPoint = point;
-      this.setState(({ layer, annotations }) => {
+      this.setState(({ annotations }) => {
+        const { layer } = gesture;
         const strokes = annotations[layer];
         const updated = [...strokes.slice(0, -1), `${strokes.at(-1)} L${point}`];
         return { annotations: { ...annotations, [layer]: updated } };
@@ -269,7 +278,7 @@ class Map2d extends Component {
     if (gesture.drawing) {
       this.handlePointerMove(event);
     } else if (!event.ctrlKey && !gesture.dragged && !hasDragged(gesture.start, event)) {
-      this.clearAnnotations();
+      this.clearAnnotations(gesture.layer);
     }
     this.endGesture();
   };
@@ -297,26 +306,25 @@ class Map2d extends Component {
     this.setState({ zoom: 1, panX: 0, panY: 0 });
   }
 
-  render() {
-    const mapKey = `${this.state.mapName}${this.state.layer}`;
-    const mapImage = mapOverviews[mapKey] || emptyMap;
-    const strokes = this.state.annotations[this.state.layer];
+  renderFloor(layer, tracers) {
+    const { lowerFloorMaxZ } = this.state;
+    const onFloor = (item) => radarLayer(item.z, lowerFloorMaxZ) === layer;
+    const mapImage = mapOverviews[`${this.state.mapName}${layer}`] || emptyMap;
+    const strokes = this.state.annotations[layer];
+    const departing = this.state.departingPlayers.filter(onFloor);
+    const players = this.state.players.filter(onFloor).concat(departing);
+    // Keep departing markers in DOM order so their opacity transitions aren't interrupted.
+    if (departing.length) players.sort((a, b) => a.playerid - b.playerid);
 
     const style = {
-      backgroundImage: `url(${mapImage})`,
+      "--map-image": `url(${mapImage})`,
       transform: `scale(${this.state.zoom}) translate(${this.state.panX}px, ${this.state.panY}px)`,
       transformOrigin: "center",
       transition: this.state.isDragging ? "none" : undefined,
       cursor: this.state.markerActive ? "crosshair" : this.state.isDragging ? "grabbing" : "grab",
     };
-    const playerComponents = [];
-    if (this.state.players && this.state.players.length > 0) {
-      this.state.players.forEach((p) => {
-        playerComponents.push(<MapPlayer key={p.playerid} player={p} />);
-      });
-    }
     const shots = this.state.shots.map((s, i) => {
-      if (s === null) {
+      if (!s || !onFloor(s)) {
         return null;
       }
       return (
@@ -328,14 +336,8 @@ class Map2d extends Component {
         />
       );
     });
-    const nadeComponents = [];
-    if (this.state.nades && this.state.nades.length > 0) {
-      this.state.nades.forEach((n) => {
-        nadeComponents.push(<MapNade key={n.id} nade={n} />);
-      });
-    }
     const nadeExplosions = this.state.nadeExplosions.map((n, i) => {
-      if (n != null && n.id) {
+      if (n?.id && onFloor(n)) {
         return (
           <MapNade
             key={n.id}
@@ -349,77 +351,93 @@ class Map2d extends Component {
       return null;
     });
     return (
-      <div className="map-wrapper">
-        <div
-          className="map-container"
-          id="map"
-          style={style}
-          onPointerDown={this.handlePointerDown}
-          onPointerMove={this.handlePointerMove}
-          onPointerUp={this.handlePointerUp}
-          onPointerCancel={this.handlePointerCancel}
-          onLostPointerCapture={this.handlePointerCancel}
-          onWheel={this.handleWheel}
-        >
-          <FireFootprints footprints={this.state.fireFootprints} />
-          {this.state.grenadeTracers.length > 0 && (
-            <svg className="grenade-tracers" viewBox="0 0 100 100" aria-hidden="true">
-              {this.state.grenadeTracers.map((trace, i) => {
-                const points = trace.pointsList;
-                const bands = trailBands(points, trace.opacity);
-                if (!bands.length) return null;
-                return (
-                  <g key={i} className={`nade-team-${trace.team}`}>
-                    {bands.map((band, j) => (
-                      <polyline
-                        key={j}
-                        points={band.points}
-                        opacity={band.opacity}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    ))}
-                    <circle cx={points[0]} cy={points[1]} r="0.33" opacity={trailOpacity(0, trace.opacity)} />
-                    {trailImpactDots(points, trace.impactsList, trace.opacity).map((dot, j) => (
-                      <path
-                        key={`impact-${j}`}
-                        className="grenade-impact-dot"
-                        d={`M${dot.x} ${dot.y}h0`}
-                        opacity={dot.opacity}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    ))}
-                  </g>
-                );
-              })}
-            </svg>
-          )}
-          {playerComponents}
-          {nadeComponents}
-          {shots}
-          {nadeExplosions}
-          {this.state.grenadeTimers.map((timer) => <MapGrenadeTimer key={timer.id} timer={timer} />)}
-          <MapBomb bomb={this.state.bomb} />
-          {strokes.length > 0 && (
-            <svg className="map-annotations" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              {strokes.map((path, i) => <path key={i} d={path} vectorEffect="non-scaling-stroke" />)}
-            </svg>
-          )}
-        </div>
+      <div
+        className="map-container"
+        id={layer ? "map-lower" : "map"}
+        style={style}
+        onPointerDown={(event) => this.handlePointerDown(event, layer)}
+        onPointerMove={this.handlePointerMove}
+        onPointerUp={this.handlePointerUp}
+        onPointerCancel={this.handlePointerCancel}
+        onLostPointerCapture={this.handlePointerCancel}
+      >
+        <FireFootprints footprints={this.state.fireFootprints.filter(onFloor)} />
+        {tracers.length > 0 && (
+          <svg className="grenade-tracers" viewBox="0 0 100 100" aria-hidden="true">
+            {tracers.map(({ trace, bands, dots, startLayer }, i) => (
+              <g key={i} className={`nade-team-${trace.team}`}>
+                {bands.filter((band) => (band.layer ?? "") === layer).map((band, j) => (
+                  <polyline
+                    key={j}
+                    points={band.points}
+                    opacity={band.opacity}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+                {startLayer === layer && (
+                  <circle cx={trace.pointsList[0]} cy={trace.pointsList[1]} r="0.33" opacity={trailOpacity(0, trace.opacity)} />
+                )}
+                {dots.filter((dot) => (dot.layer ?? "") === layer).map((dot, j) => (
+                  <path
+                    key={`impact-${j}`}
+                    className="grenade-impact-dot"
+                    d={`M${dot.x} ${dot.y}h0`}
+                    opacity={dot.opacity}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+              </g>
+            ))}
+          </svg>
+        )}
+        {players.map((p) => (
+          <MapPlayer key={p.playerid} player={p} onFadeOut={departing.includes(p) ? this.removeDepartedPlayer : undefined} />
+        ))}
+        {this.state.nades.filter(onFloor).map((n) => <MapNade key={n.id} nade={n} />)}
+        {shots}
+        {nadeExplosions}
+        {this.state.grenadeTimers
+          .filter(onFloor)
+          .map((timer) => <MapGrenadeTimer key={timer.id} timer={timer} />)}
+        {this.state.bomb && onFloor(this.state.bomb) && <MapBomb bomb={this.state.bomb} />}
+        {strokes.length > 0 && (
+          <svg className="map-annotations" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            {strokes.map((path, i) => <path key={i} d={path} vectorEffect="non-scaling-stroke" />)}
+          </svg>
+        )}
+      </div>
+    );
+  }
+
+  render() {
+    const { annotations, annotationLayer, lowerFloorMaxZ } = this.state;
+    const layered = Number.isFinite(lowerFloorMaxZ);
+    const tracers = this.state.grenadeTracers.flatMap((trace) => {
+      const { pointsList, impactsList, elevationsList, opacity } = trace;
+      const bands = trailBands(pointsList, opacity, elevationsList, lowerFloorMaxZ);
+      if (!bands.length) return [];
+      return [{
+        trace,
+        bands,
+        dots: trailImpactDots(pointsList, impactsList, opacity, elevationsList, lowerFloorMaxZ),
+        startLayer: radarLayer(elevationsList?.[0], lowerFloorMaxZ),
+      }];
+    });
+    return (
+      <div className="map-wrapper" onWheel={this.handleWheel}>
+        {layered ? (
+          <div className="map-floor-stack" style={{ "--floor-overview-height": floorOverviewHeights[this.state.mapName] }}>
+            {["", "_lower"].map((layer) => (
+              <div className="map-floor" key={layer}>
+                {this.renderFloor(layer, tracers)}
+              </div>
+            ))}
+          </div>
+        ) : this.renderFloor("", tracers)}
         <div className="map-annotation-hint">
-          {strokes.length ? "Click map or Esc to clear" : "Ctrl + drag to draw"}
+          {annotations[annotationLayer].length ? "Click map or Esc to clear" : "Ctrl + drag to draw"}
         </div>
         <KillFeed messageBus={this.props.messageBus} />
-        {this.state.hasLower && (
-          <button
-            className={`map-button layer-toggle ${
-              this.state.layer === "_lower" ? "lower-active" : ""
-            }`}
-            onClick={this.toggleLayer.bind(this)}
-          >
-            <div className="layer-icon">⇅</div>
-            <div className="layer-hint">Q</div>
-          </button>
-        )}
         {this.state.zoom > 1 && (
           <button
             className="map-button zoom-reset"
