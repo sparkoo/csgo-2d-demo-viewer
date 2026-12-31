@@ -87,6 +87,60 @@ test("preserves the clock at the plant and restores the active countdown across 
   assert.deepEqual(frozen, ["1:04", ""]);
 });
 
+test("marks deaths by victim side at the correct replay tick and clears them for the next round", () => {
+  const { Frag } = globalThis.proto;
+  const round = new Round();
+  for (const [frame, killer, victim, killerName = "Killer"] of [
+    [10, "T", "CT"],
+    [11],
+    [15, "CT", "CT"],            // Team kill.
+    [15, "T", "T", "Victim"],    // Suicide.
+    [16, "", "T", ""],           // Death without a credited killer.
+    [16, "T", "CT"],             // Both sides can lose a player on one tick.
+    [16, "CT", ""],              // Missing victim team.
+    [20, "CT", "T"],
+  ]) {
+    const tick = new Message();
+    tick.setTick(frame);
+    if (killer !== undefined) {
+      const frag = new Frag();
+      frag.setKillerteam(killer);
+      frag.setKillername(killerName);
+      frag.setVictimteam(victim);
+      frag.setVictimname("Victim");
+      tick.setMsgtype(Message.MessageType.FRAGTYPE);
+      tick.setFrag(frag);
+    }
+    round.addTicks(tick);
+  }
+  const payload = new Message();
+  payload.setMsgtype(Message.MessageType.ROUNDTYPE);
+  payload.setRound(round);
+  const decoded = structuredClone(decodeMessage(payload.serializeBinary())).round;
+  assert.deepEqual(decoded.deathMarkers, [
+    { progress: 0, team: "CT" },
+    { progress: 2 / 5, team: "CT" },
+    { progress: 2 / 5, team: "T" },
+    { progress: 3 / 5, team: "T" },
+    { progress: 3 / 5, team: "CT" },
+    { progress: 4 / 5, team: "T" },
+  ]);
+
+  const bus = new MessageBus();
+  const player = new Player(bus, new MessageBus());
+  player.rounds = [decoded, decodeMessage(roundPayload([0])).round];
+  const markers = [];
+  const frags = [];
+  bus.listen([MSG_PLAY_ROUND_UPDATE], ({ deathMarkers }) => markers.push(deathMarkers));
+  bus.listen([Message.MessageType.FRAGTYPE], ({ tick, frag }) => frags.push([tick, frag.victimteam]));
+  player.playRound(1);
+  player.seek(markers[0][1].progress);
+  player.playRound(2);
+  player.stop();
+  assert.deepEqual(frags, [[15, "CT"], [15, "T"]]);
+  assert.deepEqual(markers, [decoded.deathMarkers, []]);
+});
+
 test("preserves initialization and completion messages", () => {
   const init = new Init();
   init.setMapname("de_mirage");

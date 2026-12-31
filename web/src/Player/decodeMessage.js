@@ -10,6 +10,7 @@ export function decodeMessage(data) {
   if (wire.getInit()?.hasLowerfloormaxz()) msg.init.lowerFloorMaxZ = msg.init.lowerfloormaxz;
   if (msg.msgtype === 6) {
     const ticks = [];
+    const deaths = [];
     const landedPaths = new Map();
     const smokeFootprints = new Map();
     let activeSmokes = [];
@@ -25,6 +26,12 @@ export function decodeMessage(data) {
       }
       if (plantIndex === undefined && tick.roundtime?.phase === CLOCK_PHASE_BOMB) {
         plantIndex = ticks.length - 1;
+      }
+      if (tick.msgtype === globalThis.proto.Message.MessageType.FRAGTYPE) {
+        const team = tick.frag?.victimteam;
+        if (team === "T" || team === "CT") {
+          deaths.push({ index: ticks.length - 1, team });
+        }
       }
       for (const tracer of tick.tickstate?.tracersList ?? []) {
         const id = tracer.landedpathid;
@@ -72,6 +79,7 @@ export function decodeMessage(data) {
       messages.push(tick);
     }
     msg.round.ticksList = ticks;
+    msg.round.deathMarkers = deaths.map(({ index, team }) => ({ progress: index / ticks.length, team }));
     if (plantIndex !== undefined) msg.round.bombPlantProgress = plantIndex / ticks.length;
   }
   return msg;
