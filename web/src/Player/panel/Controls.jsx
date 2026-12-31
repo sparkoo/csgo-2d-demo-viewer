@@ -3,6 +3,8 @@ import { Component } from "react";
 import { MSG_PLAY_CHANGE, MSG_PLAY_ROUND_INCREMENT, MSG_PLAY_SPEED, MSG_PLAY_TOGGLE } from "../constants";
 import ReplayAudio, { soundMessageTypes } from "../ReplayAudio";
 
+const playbackSpeeds = [1, 2, 4, 0.5];
+
 class Controls extends Component {
   constructor(props) {
     super(props);
@@ -55,17 +57,14 @@ class Controls extends Component {
     })
   }
 
-  togglePlaySpeed(speed) {
-    if (this.state.playingSpeed === speed) {
-      this.playSpeed(1)
-    } else {
-      this.playSpeed(speed)
-    }
-  }
-
   render() {
     const playButton = this.state.playing ? String.fromCodePoint(0xe034) : String.fromCodePoint(0xe037)
     const playAction = this.state.playing ? "Pause" : "Play";
+    const { playingSpeed } = this.state;
+    const speedIndex = playbackSpeeds.indexOf(playingSpeed);
+    const nextSpeed = playbackSpeeds[(speedIndex + 1) % playbackSpeeds.length];
+    const previousSpeed = playbackSpeeds[(speedIndex + playbackSpeeds.length - 1) % playbackSpeeds.length];
+    const speedLabel = `${playingSpeed}x`;
 
     return (
       <div className="controls-container">
@@ -78,9 +77,16 @@ class Controls extends Component {
             onClick={_ => this.togglePlay()}>{playButton}
           </button>
           <button
-            className={`control-button speed-button material-icons ${this.state.playingSpeed === 4 ? "active" : ""}`}
-            onClick={_ => this.togglePlaySpeed(4)}>
-            &#xe01f;
+            type="button"
+            className={`control-button speed-button${playingSpeed === 1 ? "" : " active"}`}
+            aria-label={`Playback speed: ${speedLabel}. Change to ${nextSpeed}x`}
+            title={`Click: ${nextSpeed}x · Right-click: ${previousSpeed}x`}
+            onClick={() => this.playSpeed(nextSpeed)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              this.playSpeed(previousSpeed);
+            }}>
+            {speedLabel}
           </button>
           <button className="control-button material-icons"
             onClick={_ => this.playRoundIncrement(1)}>&#xe044;
