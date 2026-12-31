@@ -78,7 +78,7 @@ class Player {
             break;
           case MSG_PLAY_SPEED:
             this.interval = defaultInterval / msg.speed;
-            this.play();
+            if (this.playing) this.schedulePlayback();
             break;
           case MSG_PROGRESS_MOVE:
             this.seek(msg.progress);
@@ -152,7 +152,11 @@ class Player {
 
   play() {
     this.switchPlaying(true);
-    let round = this.rounds[this.playingRoundI];
+    this.schedulePlayback();
+  }
+
+  schedulePlayback() {
+    const round = this.rounds[this.playingRoundI];
     clearInterval(this.player);
     this.player = setInterval(
       function () {
