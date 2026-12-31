@@ -41,6 +41,28 @@
   background: #17191c;
 }
 
+.timer-death-markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.timer-death-marker {
+  position: absolute;
+  inset: 0 auto 0 clamp(2px, var(--death-position), calc(100% - 2px));
+  width: 2px;
+}
+
+/* Put the bars on opposite sides of their tick so both colors survive a tie. */
+.timer-death-marker--T {
+  transform: translateX(-100%);
+  background-color: var(--TColor);
+}
+
+.timer-death-marker--CT {
+  background-color: var(--CTColor);
+}
+
 .timer-text {
   position: absolute;
   inset: 0 calc(100% - var(--plant-position)) 0 0;

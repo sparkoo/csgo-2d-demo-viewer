@@ -13,12 +13,12 @@ import "./Timer.css";
 export default class Timer extends Component {
   constructor(props) {
     super(props);
-    this.state = { clock: undefined, progress: 0, bombPlantProgress: undefined, roundTimeAtPlant: undefined };
+    this.state = { clock: undefined, progress: 0, bombPlantProgress: undefined, roundTimeAtPlant: undefined, deathMarkers: [] };
     this.messageBus = props.messageBus;
     this.messageBus.listen([MSG_TIME_UPDATE], ({ roundtime }) => this.setState({ clock: roundtime }));
     this.messageBus.listen([MSG_PLAY_ROUND_PROGRESS], ({ progress }) => this.setState({ progress }));
-    this.messageBus.listen([MSG_PLAY_ROUND_UPDATE], ({ clock, bombPlantProgress, roundTimeAtPlant }) => {
-      this.setState({ clock, bombPlantProgress, roundTimeAtPlant, progress: 0 });
+    this.messageBus.listen([MSG_PLAY_ROUND_UPDATE], ({ clock, bombPlantProgress, roundTimeAtPlant, deathMarkers = [] }) => {
+      this.setState({ clock, bombPlantProgress, roundTimeAtPlant, deathMarkers, progress: 0 });
     });
   }
 
@@ -31,7 +31,7 @@ export default class Timer extends Component {
   }
 
   render() {
-    const { clock, progress, bombPlantProgress, roundTimeAtPlant } = this.state;
+    const { clock, progress, bombPlantProgress, roundTimeAtPlant, deathMarkers } = this.state;
     const bomb = clock?.phase === CLOCK_PHASE_BOMB;
     const text = clock?.roundtime || "—";
     const clockLabel = bomb ? "Bomb clock" : clock?.phase === CLOCK_PHASE_ROUND ? "Round clock" : "Elapsed round time";
@@ -45,6 +45,12 @@ export default class Timer extends Component {
         <div className="timer-track" aria-hidden="true" />
         <div className="timer-progress" aria-hidden="true" />
         {bombPlantProgress !== undefined && <div className="timer-plant-divider" aria-hidden="true" />}
+        <div className="timer-death-markers" aria-hidden="true">
+          {deathMarkers.map(({ progress, team }, i) => (
+            <span key={i} className={`timer-death-marker timer-death-marker--${team}`}
+              style={{ "--death-position": `${progress * 100}%` }} />
+          ))}
+        </div>
         {bomb && roundTimeAtPlant && (
           <div className="timer-text timer-text--frozen"><span>{roundTimeAtPlant}</span></div>
         )}

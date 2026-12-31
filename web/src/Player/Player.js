@@ -197,12 +197,13 @@ class Player {
     this.playingRoundI = roundI;
     this.currentTickI = 0;
     this.play();
-    const { ticksList, bombPlantProgress, roundtimeatplant } = this.rounds[this.playingRoundI];
+    const { ticksList, bombPlantProgress, roundtimeatplant, deathMarkers } = this.rounds[this.playingRoundI];
     this.messageBus.emit({
       msgtype: MSG_PLAY_ROUND_UPDATE,
       round,
       bombPlantProgress,
       roundTimeAtPlant: roundtimeatplant,
+      deathMarkers,
       clock: ticksList[0]?.findLast((msg) => msg.msgtype === MSG_TIME_UPDATE)?.roundtime,
     });
     this.emitPlayRoundEvent();
