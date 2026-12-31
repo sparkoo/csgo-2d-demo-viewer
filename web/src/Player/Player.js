@@ -119,6 +119,7 @@ class Player {
       if (grenadeSnapshot) this.messageBus.emit(grenadeSnapshot);
     }
     this.playTick(tickMessages);
+    this.emitRoundProgress(ticks.length);
   }
 
   handleAddRound(roundMsg) {
@@ -169,10 +170,7 @@ class Player {
           return;
         }
         this.playTick(round.ticksList[this.currentTickI]);
-        this.messageBus.emit({
-          msgtype: MSG_PLAY_ROUND_PROGRESS,
-          progress: this.currentTickI / round.ticksList.length,
-        });
+        this.emitRoundProgress(round.ticksList.length);
 
         this.currentTickI++;
       }.bind(this),
@@ -182,6 +180,13 @@ class Player {
 
   playTick(tickMessages) {
     tickMessages.forEach((msg) => this.messageBus.emit(msg));
+  }
+
+  emitRoundProgress(tickCount) {
+    this.messageBus.emit({
+      msgtype: MSG_PLAY_ROUND_PROGRESS,
+      progress: this.currentTickI / tickCount,
+    });
   }
 
   playRound(round) {
@@ -197,11 +202,12 @@ class Player {
     this.playingRoundI = roundI;
     this.currentTickI = 0;
     this.play();
-    const { ticksList, bombPlantProgress, roundtimeatplant } = this.rounds[this.playingRoundI];
+    const { ticksList, bombPlantProgress, bombExplosionProgress, roundtimeatplant } = this.rounds[this.playingRoundI];
     this.messageBus.emit({
       msgtype: MSG_PLAY_ROUND_UPDATE,
       round,
       bombPlantProgress,
+      bombExplosionProgress,
       roundTimeAtPlant: roundtimeatplant,
       clock: ticksList[0]?.findLast((msg) => msg.msgtype === MSG_TIME_UPDATE)?.roundtime,
     });

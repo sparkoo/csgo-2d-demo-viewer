@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MSG_GRENADE_STATE_UPDATE, MSG_PLAY_CHANGE } from "./constants.js";
+import { MSG_GRENADE_STATE_UPDATE, MSG_PLAY_CHANGE, MSG_PLAY_ROUND_PROGRESS } from "./constants.js";
 import MessageBus from "./MessageBus.js";
 import Player from "./Player.js";
 
@@ -18,8 +18,8 @@ test("seeking pauses playback and restores the latest grenade-only snapshot", ()
 
   player.seek(1);
   assert.equal(player.playing, false);
-  assert.deepEqual(emitted, [paused, full, grenades, empty]);
+  assert.deepEqual(emitted, [paused, full, grenades, empty, { msgtype: MSG_PLAY_ROUND_PROGRESS, progress: 2 / 3 }]);
   emitted.length = 0;
   player.seek(-1);
-  assert.deepEqual(emitted, [paused, full]);
+  assert.deepEqual(emitted, [paused, full, { msgtype: MSG_PLAY_ROUND_PROGRESS, progress: 0 }]);
 });
