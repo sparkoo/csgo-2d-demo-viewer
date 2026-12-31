@@ -3,9 +3,11 @@ import "./protos/Message_pb.js";
 import { smokeGridWidth, smokeMaskPath } from "./map/smokeMask.js";
 import { fireCoverage } from "./map/fireCoverage.js";
 
+const { Bomb, Message } = globalThis.proto;
+
 // Decode and prepare playback data off the UI thread, once per parser message.
 export function decodeMessage(data) {
-  const wire = globalThis.proto.Message.deserializeBinary(data);
+  const wire = Message.deserializeBinary(data);
   const msg = wire.toObject();
   if (wire.getInit()?.hasLowerfloormaxz()) msg.init.lowerFloorMaxZ = msg.init.lowerfloormaxz;
   if (msg.msgtype === 6) {
@@ -17,14 +19,19 @@ export function decodeMessage(data) {
     let currentTick;
     let messages;
     let plantIndex;
+    let explosionIndex;
     for (const tick of msg.round.ticksList) {
       if (!messages || tick.tick !== currentTick) {
         messages = [];
         ticks.push(messages);
         currentTick = tick.tick;
       }
-      if (plantIndex === undefined && tick.roundtime?.phase === CLOCK_PHASE_BOMB) {
+      const bombState = tick.msgtype === Message.MessageType.BOMBEVENTTYPE ? tick.bombevent?.state : undefined;
+      if (plantIndex === undefined && (bombState === Bomb.BombState.PLANTED || tick.roundtime?.phase === CLOCK_PHASE_BOMB)) {
         plantIndex = ticks.length - 1;
+      }
+      if (explosionIndex === undefined && bombState === Bomb.BombState.EXPLODE) {
+        explosionIndex = ticks.length - 1;
       }
       for (const tracer of tick.tickstate?.tracersList ?? []) {
         const id = tracer.landedpathid;
@@ -73,6 +80,9 @@ export function decodeMessage(data) {
     }
     msg.round.ticksList = ticks;
     if (plantIndex !== undefined) msg.round.bombPlantProgress = plantIndex / ticks.length;
+    if (plantIndex !== undefined && explosionIndex !== undefined && explosionIndex >= plantIndex) {
+      msg.round.bombExplosionProgress = explosionIndex / ticks.length;
+    }
   }
   return msg;
 }

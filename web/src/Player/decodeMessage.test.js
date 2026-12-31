@@ -3,7 +3,7 @@ import test from "node:test";
 import { decodeMessage } from "./decodeMessage.js";
 import MessageBus from "./MessageBus.js";
 import Player from "./Player.js";
-import { CLOCK_PHASE_BOMB, CLOCK_PHASE_ROUND, MSG_PLAY_ROUND_UPDATE, MSG_PROGRESS_MOVE, MSG_TIME_UPDATE } from "./constants.js";
+import { CLOCK_PHASE_BOMB, CLOCK_PHASE_ROUND, MSG_PLAY_ROUND_PROGRESS, MSG_PLAY_ROUND_UPDATE, MSG_PROGRESS_MOVE, MSG_TIME_UPDATE } from "./constants.js";
 
 const { Message, Round, Init } = globalThis.proto;
 
@@ -85,6 +85,55 @@ test("preserves the clock at the plant and restores the active countdown across 
   player.playRound(2);
   player.stop();
   assert.deepEqual(frozen, ["1:04", ""]);
+});
+
+test("uses recorded bomb events to mark the plant and explosion on the playback timeline", () => {
+  const { Bomb, RoundTime } = globalThis.proto;
+  const decodeRound = (outcome) => {
+    const round = new Round();
+    for (const [frame, state, clock] of [
+      [100], [102, Bomb.BombState.PLANTED], [105, undefined, "0:40"],
+      [120, outcome], [120], [122],
+    ]) {
+      const tick = new Message();
+      tick.setTick(frame);
+      if (state !== undefined) {
+        const bomb = new Bomb();
+        bomb.setState(state);
+        tick.setMsgtype(Message.MessageType.BOMBEVENTTYPE);
+        tick.setBombevent(bomb);
+      }
+      if (clock) {
+        const time = new RoundTime();
+        time.setPhase(CLOCK_PHASE_BOMB);
+        time.setRoundtime(clock);
+        tick.setMsgtype(MSG_TIME_UPDATE);
+        tick.setRoundtime(time);
+      }
+      round.addTicks(tick);
+    }
+    const message = new Message();
+    message.setMsgtype(Message.MessageType.ROUNDTYPE);
+    message.setRound(round);
+    return decodeMessage(message.serializeBinary()).round;
+  };
+
+  const exploded = decodeRound(Bomb.BombState.EXPLODE);
+  const defused = decodeRound(Bomb.BombState.DEFUSED);
+  assert.equal(exploded.bombPlantProgress, 1 / 5, "the plant event precedes the first countdown sample");
+  const bus = new MessageBus();
+  const player = new Player(bus, new MessageBus());
+  player.rounds = [exploded, defused];
+  const explosions = [];
+  const positions = [];
+  bus.listen([MSG_PLAY_ROUND_UPDATE], ({ bombExplosionProgress }) => explosions.push(bombExplosionProgress));
+  bus.listen([MSG_PLAY_ROUND_PROGRESS], ({ progress }) => positions.push(progress));
+  player.playRound(1);
+  for (const progress of [1, 0.59, 0.45]) player.seek(progress);
+  player.playRound(2);
+  player.stop();
+  assert.deepEqual(explosions, [3 / 5, undefined]);
+  assert.deepEqual(positions, [4 / 5, 3 / 5, 2 / 5], "seek reports the actual playback tick");
 });
 
 test("preserves initialization and completion messages", () => {

@@ -20,7 +20,10 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, var(--TColor) var(--plant-position), #d55b53 var(--plant-position));
+  background: linear-gradient(90deg,
+    var(--TColor) 0 var(--plant-position),
+    #d55b53 var(--plant-position) var(--explosion-position),
+    var(--TColor) var(--explosion-position) 100%);
 }
 
 .timer-track {
@@ -32,13 +35,18 @@
   opacity: 0.28;
 }
 
-.timer-plant-divider {
+.timer-plant-divider,
+.timer-explosion-divider {
   position: absolute;
   inset: 0 auto 0 var(--plant-position);
   width: 2px;
   pointer-events: none;
   transform: translateX(-50%);
   background: #17191c;
+}
+
+.timer-explosion-divider {
+  left: var(--explosion-position);
 }
 
 .timer-text {
@@ -73,7 +81,7 @@
 }
 
 .timer-text--bomb {
-  inset: 0 0 0 var(--plant-position);
+  inset: 0 calc(100% - var(--explosion-position)) 0 var(--plant-position);
   /* If the red section is too narrow for the label, overflow toward the bar's center. */
   direction: rtl;
   color: #ffd1cd;
